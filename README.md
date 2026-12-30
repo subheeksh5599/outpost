@@ -1,0 +1,211 @@
+<div align="center">
+
+<img src="docs/media/cover.webp" alt="Outpost" width="900">
+
+# Outpost
+
+### A Base contract that checks NOID payments against Parano1d's own block headers, so USDC can buy NOID with no custodian in between.
+
+![Status](https://img.shields.io/badge/status-design%20only-lightgrey)
+![Network](https://img.shields.io/badge/Base%20Sepolia-planned-0052ff)
+![Reads](https://img.shields.io/badge/reads-Parano1d%20mainnet-111111)
+
+**[ Design ↗ ](docs/DESIGN.md)** · **[ How it works ↓ ](#how-outpost-works)** · **[ Guarantees ↓ ](#where-each-guarantee-is-enforced)** · **[ Threat model ↗ ](docs/DESIGN.md#threat-model)** · **[ Build plan ↓ ](#build-plan)**
+
+</div>
+
+**Status, 30 December 2026: design only.** No contract, relayer or app exists yet, and nothing is deployed. This README and [docs/DESIGN.md](docs/DESIGN.md) are the specification.
+
+Outpost lets a contract on Base decide by itself whether a NOID payment happened. Parano1d gives every payment to another address a receipt that stays checkable after nodes delete the block body. The last step of that check, whether the receipt matches the canonical header, needs a Parano1d node today. Outpost moves that step onto Base: a contract keeps its own copy of Parano1d's headers, checks their proof of work, and checks receipts against them.
+
+The first product on top is an order book. A buyer locks USDC in one transaction and can go offline. Any NOID holder fills the order with an ordinary payment from any Parano1d wallet. The contract pays the seller once the receipt checks out. Nobody holds the money in between, nothing is wrapped, and the contracts have no admin key.
+
+```text
+NOID payment  +  its receipt  +  Parano1d headers 18 blocks deep  =  USDC released on Base
+```
+
+## Live status
+
+| Surface | Status | The evidence |
+|---|---|---|
+| Design | Written | [docs/DESIGN.md](docs/DESIGN.md) |
+| Poseidon2b permutation in Solidity | Measured before the build: about 430,000 gas | [Costs](docs/DESIGN.md#costs) |
+| Header store contract | Not built | — |
+| Receipt verifier contract | Not built | — |
+| Order book contract | Not built | — |
+| Header relayer | Not built | — |
+| Web app | Not built | — |
+| Base Sepolia deployment | None | — |
+| Settlement with a real NOID payment | Not run | — |
+
+## What is post-quantum here, and what is not
+
+| Part | Today |
+|---|---|
+| NOID ownership and spending | Parano1d's own design. An address is the Poseidon2b image of a 256-bit secret, and spending proves knowledge of that secret with a zero-knowledge proof, with no elliptic-curve signature. Outpost changes nothing here. |
+| The check on Base | Poseidon2b hashing and integer arithmetic only: transaction pages, the Merkle path, header ids, the difficulty target and proof of work. No signature scheme enters it. |
+| Base accounts, USDC and payouts | secp256k1 ECDSA, like every Base account. Not post-quantum. |
+
+## The 20-second pitch
+
+NOID trades on one tracked exchange market. On 30 December its best bid and best ask were about 6% apart, with no orders within 2% of the mid price, and the day's volume was about $16,500 ([sources](docs/DESIGN.md#sources)). Every other route between NOID and dollars needs an exchange account, an operator you trust, or two people online through a multi-step swap.
+
+Outpost turns a plain NOID payment into something a Base contract can verify by itself. The buyer signs one transaction and leaves. The seller uses the wallet they already have. The contract checks Parano1d's proof of work and the payment's receipt, then pays.
+
+## Table of contents
+
+- [What Outpost is NOT](#what-outpost-is-not)
+- [The problem Outpost solves](#the-problem-outpost-solves)
+- [How Outpost works](#how-outpost-works)
+- [Architecture](#architecture)
+- [Where each guarantee is enforced](#where-each-guarantee-is-enforced)
+- [Attack → test](#attack--test)
+- [Who controls what](#who-controls-what)
+- [What it costs](#what-it-costs)
+- [Limitations](#limitations)
+- [Build plan](#build-plan)
+- [Tech stack](#tech-stack)
+
+## What Outpost is NOT
+
+- **Not a new mechanism.** Contracts that store another chain's headers and check its proof of work have verified Bitcoin payments on Ethereum since 2016. Outpost is the Parano1d version, built on receipts that Parano1d designed to stay checkable after the block body is gone.
+- **Not a custodian or a wrapped token.** USDC waits in the order book until a receipt settles it or the buyer takes it back. NOID never leaves Parano1d.
+- **Not an exchange.** There is no matching engine and no price feed. Each buyer names a price, and sellers take it or leave it.
+- **Not an oracle.** Anyone may post headers, and the contract checks every one.
+- **Not upgradeable.** There is no admin key, proxy or pause switch. A Parano1d consensus change means a new deployment.
+
+## The problem Outpost solves
+
+NOID is hard to buy and hard to sell. Its one tracked market is a single exchange's NOID/USDT pair. On 30 December 2026 the best bid there was 0.1422 USDT and the best ask 0.1508, and a day's volume was about $16,500.
+
+No other blockchain can see Parano1d, so every route to dollars or ETH leans on someone: an exchange that holds your coins, an operator who promises to pay, or a swap where both people stay online while secrets and timeouts play out.
+
+Parano1d's documentation already splits receipt checking into two questions. Offline inclusion "checks that the transaction data, position and Merkle path reconstruct the claimed transaction root. It needs no node and continues to work after the block body has been pruned." Canonical verification "asks a live node whether the permanent header at the claimed height has that transaction root." Outpost answers the second question inside a Base contract, and that is what lets a contract pay against a receipt.
+
+## How Outpost works
+
+### Buying NOID
+
+1. Connect a Base wallet. Enter the NOID amount, the USDC price, a fresh NOID address to receive it and a deadline.
+2. Lock the USDC. That is the buyer's only transaction. If nobody fills the order by the deadline, the buyer takes the USDC back.
+
+### Selling NOID
+
+1. Reserve an open order with a small USDC deposit. The reservation records the seller's Base payout address and the NOID address the payment will come from.
+2. Send an ordinary NOID payment of at least the order amount to the buyer's address, from that NOID address, with any Parano1d wallet.
+3. Export the receipt the wallet saved and paste its hex text into the app. When the block is 18 deep, the contract checks the receipt. After a 15-minute challenge window it pays the USDC and returns the deposit.
+
+### What the contract checks before it pays
+
+1. The receipt's transaction pages hash to its logical transaction ID, and the depth-8 Poseidon2b Merkle path leads from that ID to the claimed `tx_root`.
+2. The header store holds a header at the claimed height with that `tx_root` and timestamp, on the branch with the most work, at least 18 blocks below the tip.
+3. An output pays the order's NOID address at least the order amount.
+4. The payment's `input_owner` is the NOID address the seller named when reserving.
+5. The block is newer than the reservation.
+6. This logical transaction ID has never settled an order before.
+7. No heavier branch that drops the block appeared during the challenge window.
+
+Checks 1 and 2 are what `verify_merkle_inclusion` and `verify_against_header` do in Parano1d's `noid_chain` crate. Checks 3 to 7 are the order rules.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  W["NOID wallet<br/>pays and saves the receipt"]
+  N["Parano1d node"]
+  R["Relayer, anyone<br/>posts raw headers"]
+  A["Web app<br/>orders and receipt paste"]
+  H["HeaderStore<br/>parent link, ASERT target,<br/>timestamps, proof of work, most work"]
+  V["ReceiptVerifier<br/>pages, Merkle path,<br/>outputs, sender"]
+  K["OrderBook<br/>USDC escrow, reserve,<br/>claim, refund"]
+  N -->|"paranoid_getHeaderByHeight"| R
+  R -->|"212-byte headers"| H
+  W -->|"receipt hex"| A
+  A -->|"lock, reserve, claim"| K
+  K --> V
+  V --> H
+```
+
+The relayer and the web app hold no authority. Base checks every header and every receipt, so anyone running the same code, or calling the contracts directly, can replace either one.
+
+## Where each guarantee is enforced
+
+| # | Guarantee | Enforced in | Test |
+|---|---|---|---|
+| 1 | No payout unless the receipt's Merkle path rebuilds a `tx_root` the store holds at that height | ReceiptVerifier | planned |
+| 2 | No payout unless that header is on the most-work branch and deep enough when the claim settles | HeaderStore, OrderBook | planned |
+| 3 | No payout unless an output pays the order's NOID address at least the order amount | ReceiptVerifier | planned |
+| 4 | No payout unless the payment came from the NOID address the seller named | ReceiptVerifier | planned |
+| 5 | No payout for a payment older than the reservation | OrderBook | planned |
+| 6 | One receipt settles at most one order | OrderBook | planned |
+| 7 | A payout goes only to the reserving seller's Base address | OrderBook | planned |
+| 8 | After the deadline, with nothing reserved or pending, the buyer can always take the USDC back | OrderBook | planned |
+| 9 | Every stored header passes Parano1d's header rules | HeaderStore | planned |
+| 10 | The store always switches to a heavier valid branch | HeaderStore | planned |
+| 11 | USDC leaves an order only as a refund to the buyer or a payout to the reserving seller | OrderBook | planned |
+
+## Attack → test
+
+| The abuse | What answers it | Test |
+|---|---|---|
+| Edit the amount or recipient in a real receipt | The pages no longer hash to the leaf on the Merkle path | planned |
+| Replay one receipt for a second order | The logical transaction ID is already marked used | planned |
+| Claim with someone else's payment to the buyer's address | The sender must be the seller's named address, and the block must be newer than the reservation | planned |
+| The buyer pays their own address to cancel a seller's claim | Payouts go only to the reserving seller, and the buyer's payment fails the sender check | planned |
+| Claim from a block that is not final yet | Depth is checked at claim and again at settlement | planned |
+| Mine a private branch while nobody relays | Anyone can post the heavier real branch during the challenge window | planned |
+| Reserve every order and never pay | An expired reservation's deposit goes to the buyer | planned |
+| Post headers with weak proof of work or a wrong target | The header is refused | planned |
+| Post a timestamp far in the future | Refused beyond Base time plus 120 seconds | planned |
+
+## Who controls what
+
+| Party | Can | Cannot |
+|---|---|---|
+| Buyer | open an order; take the USDC back after the deadline when nothing is reserved or pending | take it back during a live reservation or a pending claim |
+| Seller | reserve, pay, claim, settle | be paid without a receipt that passes every check |
+| Relayer (anyone) | post headers | post a header that fails Parano1d's rules, or stop anyone else posting |
+| Outpost's authors | run a relayer and the web app | move, freeze or redirect USDC, change the rules, pause or upgrade the contracts |
+| USDC's issuer | freeze any address, the order book included | (outside Outpost's control) |
+
+## What it costs
+
+| Item | Gas | Source |
+|---|---|---|
+| One Poseidon2b permutation | about 430,000 | measured before the build ([method](docs/DESIGN.md#costs)) |
+| One header (proof-of-work digest plus block id) | about 6.9 million | estimate, about 16 permutations |
+| One receipt check | about 13 million | estimate, about 30 permutations |
+
+Parano1d's native-asset vaults research prices Base mainnet execution at about $0.0134 per million gas. At that rate a receipt check costs about $0.17 and checking every header costs about $265 a day. Base Sepolia gas is free, so the first deployment costs nothing to run. Before any mainnet deployment, headers move to optimistic posting, with a full check only when someone disputes one.
+
+## Limitations
+
+- **Security rests on Parano1d's proof of work.** Whoever controls most of Parano1d's hash power for 18 blocks, about nine minutes, can fake a final payment on a private branch. Parano1d nodes refuse reorganisations deeper than 18 blocks, so that branch never pays its miner: the attacker gives up about 270 NOID of block rewards, roughly $40 on 30 December. Larger orders need a deeper depth, and the app will suggest one from the order's value.
+- **One honest relayer must be online.** The challenge window only helps if someone posts the real headers during it. Anyone can, and the authors will run one.
+- **Checking every header on Base mainnet is expensive**, about $265 a day. The design starts on Base Sepolia.
+- **A Parano1d consensus change needs a new deployment.** A proof-of-work or header-format upgrade would stop new headers from validating. One such upgrade exists in the code without a mainnet height (`MAINNET_PROOF_HASH_ACTIVATION_HEIGHT` is `None`).
+- **Receipts live on the seller's device.** The wallet saves them locally and does not restore them from the master secret. A seller who loses wallet data before exporting can rebuild a receipt only while nodes still keep the block body, which covers the latest 42 blocks.
+- **USDC's issuer can freeze addresses**, the order book included.
+- **Demand is untested.** No buyer has said yet that they would lock USDC for NOID on Base.
+
+## Build plan
+
+| Step | Days | Ships | Accepted when |
+|---|---|---|---|
+| 0 | 1–3 | Poseidon2b sponge and compression in Solidity | A Base Sepolia call recomputes a real mainnet header's proof-of-work digest and block id, equal to the node's bit for bit |
+| 1 | 4–6 | Header store and Rust relayer | Base Sepolia tracks mainnet within two blocks for an hour, and a heavier-branch test passes |
+| 2 | 6–7 | Receipt verifier | A real mainnet payment receipt verifies on Base Sepolia and edited copies revert |
+| 3 | 7–9 | Order book and web app | An order is opened, reserved, paid with real NOID and settled from the website |
+| 4 | 10–12 | Refusal runs | Every row of [Attack → test](#attack--test) reverts on Base Sepolia |
+| 5 | 13–14 | Docs and demo | Every Live status row points at a transaction or a test |
+
+Step 0 can kill the design. If a header costs far more than the estimate, or the digests do not match, the header store needs a different approach before anything else is built.
+
+## Tech stack
+
+| Layer | Planned |
+|---|---|
+| Contracts | Solidity, Foundry |
+| Relayer | Rust, on Parano1d's Apache-2.0 crates `noid_chain` and `noid_poseidon2b` |
+| Web app | TypeScript, React, viem |
+| Networks | Base Sepolia, reading Parano1d mainnet |
