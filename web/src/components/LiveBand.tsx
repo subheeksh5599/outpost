@@ -1,4 +1,6 @@
 import { useNow, useOverview, useStats, ago, fmtInt } from "../data";
+import type { ReactNode } from "react";
+import { CountUp } from "./Playful";
 
 const guarantees = [
   "No custodian",
@@ -11,15 +13,17 @@ const guarantees = [
   "One receipt settles one order",
 ];
 
-export function Marquee() {
+const dots = ["bg-accent", "bg-pink", "bg-lime", "bg-violet"];
+
+function Band({ reverse, tilt }: { reverse?: boolean; tilt: string }) {
   const items = [...guarantees, ...guarantees];
   return (
-    <div className="relative overflow-hidden border-y hairline py-5 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
-      <div className="marquee-track">
+    <div className={`relative overflow-hidden py-3 ${tilt}`}>
+      <div className={`marquee-track gap-3 ${reverse ? "reverse" : ""}`}>
         {items.map((g, i) => (
-          <span key={i} className="flex items-center gap-10 pr-10 text-[15px] text-soft">
+          <span key={i} className="chip mr-3 text-[15px] text-soft">
+            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dots[i % dots.length]}`} />
             {g}
-            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-accent/70" />
           </span>
         ))}
       </div>
@@ -27,22 +31,32 @@ export function Marquee() {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
+export function Marquee() {
   return (
-    <div className="flex flex-col gap-3 border-t hairline pt-6">
+    <div className="relative -my-4 overflow-hidden py-6 [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
+      <Band tilt="-rotate-[1.5deg]" />
+      <Band reverse tilt="rotate-[1deg]" />
+    </div>
+  );
+}
+
+function Stat({ label, value, note }: { label: string; value: ReactNode; note: string }) {
+  return (
+    <div className="wiggle-parent flex flex-col gap-3 rounded-[24px] border hairline bg-surface/50 p-6 transition-transform duration-500 ease-[cubic-bezier(0.34,1.8,0.5,1)] hover:-translate-y-1.5 hover:-rotate-1">
       <span className="text-[13px] text-muted">{label}</span>
-      <span className="text-[clamp(2rem,3.6vw,3rem)] font-medium leading-none tracking-[-0.04em] tabular-nums">{value}</span>
+      <span className="display text-[clamp(2rem,3.6vw,3rem)] font-bold leading-none tracking-[-0.03em] tabular-nums">{value}</span>
       <span className="text-[13px] text-muted">{note}</span>
     </div>
   );
 }
+
+const fmtPrice = (n: number) => `$${n.toFixed(4)}`;
 
 export function LiveBand() {
   const { data: ov, error } = useOverview();
   const { data: st } = useStats();
   const now = useNow();
   const price = ov?.noid_usd?.price_usd;
-  const dash = "·";
 
   return (
     <section className="pb-6 pt-24 md:pb-8 md:pt-28">
@@ -54,15 +68,15 @@ export function LiveBand() {
           </div>
           <span className="text-[13px] text-muted">{error ? "Chain data unavailable right now" : "Refreshes every 15 seconds"}</span>
         </div>
-        <div className="grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-4">
-          <Stat label="Chain tip" value={ov ? fmtInt(ov.tip_height) : dash} note={ov ? `Last block ${ago(now - ov.tip_ts)}` : "Loading"} />
-          <Stat label="Blocks in 24 hours" value={st ? fmtInt(st.blocks_24h) : dash} note="About one every 30 seconds" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Stat label="Chain tip" value={<CountUp value={ov?.tip_height ?? null} format={fmtInt} />} note={ov ? `Last block ${ago(now - ov.tip_ts)}` : "Loading"} />
+          <Stat label="Blocks in 24 hours" value={<CountUp value={st?.blocks_24h ?? null} format={fmtInt} />} note="About one every 30 seconds" />
           <Stat
             label="NOID price"
-            value={price ? `$${price.toFixed(4)}` : dash}
+            value={<CountUp value={price ?? null} format={fmtPrice} />}
             note={ov?.noid_usd ? `${ov.noid_usd.source} NOID/USDT` : "Loading"}
           />
-          <Stat label="Funded addresses" value={st ? fmtInt(st.addresses_with_balance) : dash} note="Holding NOID today" />
+          <Stat label="Funded addresses" value={<CountUp value={st?.addresses_with_balance ?? null} format={fmtInt} />} note="Holding NOID today" />
         </div>
       </div>
     </section>

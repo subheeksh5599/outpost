@@ -26,7 +26,7 @@ export function Chain() {
               <span className="h-3 w-3 rounded-[4px] border border-line-strong bg-raise" /> Recent, number shows depth
             </span>
             <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-[4px] border border-accent/70 bg-accent/20" /> Final
+              <span className="h-3 w-3 rounded-[4px] border border-lime/70 bg-lime/20" /> Final
             </span>
           </div>
         </div>
@@ -40,8 +40,8 @@ export function Chain() {
             return (
               <li
                 key={b.height}
-                className={`block-in relative flex flex-col gap-2.5 rounded-2xl border p-3.5 ${
-                  final ? "border-accent/45 bg-accent/[0.08]" : "border-line bg-surface/80"
+                className={`block-in relative flex flex-col gap-2.5 rounded-2xl border p-3.5 transition-transform duration-500 ease-[cubic-bezier(0.34,1.8,0.5,1)] hover:-translate-y-2 hover:rotate-2 ${
+                  final ? "border-lime/40 bg-lime/[0.07]" : "border-line bg-surface/80"
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -49,7 +49,7 @@ export function Chain() {
                   {i === 0 ? (
                     <span className="pulse-dot" aria-label="newest" />
                   ) : (
-                    <span className={`data text-[11px] ${final ? "text-accent" : "text-muted"}`}>{final ? "final" : depth}</span>
+                    <span className={`data text-[11px] ${final ? "text-lime" : "text-muted"}`}>{final ? "final" : depth}</span>
                   )}
                 </div>
                 <span className="truncate text-[12.5px] text-soft">{b.miner_entity?.name ?? "Unlabelled miner"}</span>

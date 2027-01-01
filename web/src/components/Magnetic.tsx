@@ -12,9 +12,8 @@ export function Magnetic({ href, className, children }: { href: string; classNam
     const xTo = gsap.quickTo(el, "x", { duration: 0.5, ease: "power3.out" });
     const yTo = gsap.quickTo(el, "y", { duration: 0.5, ease: "power3.out" });
     const move = (e: PointerEvent) => {
-      if (!document.documentElement.classList.contains("motion")) return;
       const r = el.getBoundingClientRect();
-      xTo((e.clientX - (r.left + r.width / 2)) * 0.22);
+      xTo((e.clientX - (r.left + r.width / 2)) * 0.3);
       yTo((e.clientY - (r.top + r.height / 2)) * 0.32);
     };
     const leave = () => {

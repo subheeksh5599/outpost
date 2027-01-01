@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
     "@fontsource-variable/geist": "^6.0.2",
     "@fontsource-variable/geist-mono": "^6.0.2",
     "@gsap/react": "^2.1.2",

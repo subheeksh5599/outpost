@@ -17,12 +17,11 @@ export function Checks() {
 
   useGSAP(
     () => {
-      if (!document.documentElement.classList.contains("motion")) return;
       gsap.utils.toArray<HTMLElement>(".chk-row").forEach((row) => {
         const tl = gsap.timeline({ scrollTrigger: { trigger: row, start: "top 82%", once: true } });
-        tl.from(row, { y: 26, duration: 0.9, ease: "expo.out" })
+        tl.from(row, { x: -40, rotation: -1.5, duration: 0.9, ease: "back.out(2)" })
           .fromTo(row.querySelector(".chk-mark"), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: "power2.out" }, "-=0.55")
-          .fromTo(row.querySelector(".chk-ring"), { scale: 0.6, svgOrigin: "20 20" }, { scale: 1, duration: 0.6, ease: "back.out(2.4)", svgOrigin: "20 20" }, "<");
+          .fromTo(row.querySelector(".chk-ring"), { scale: 0, svgOrigin: "20 20" }, { scale: 1, duration: 1, ease: "elastic.out(1.1, 0.35)", svgOrigin: "20 20" }, "<");
       });
     },
     { scope: root },
@@ -41,8 +40,8 @@ export function Checks() {
         </div>
         <ol className="flex flex-col">
           {checks.map(([t, b], i) => (
-            <li key={t} className="chk-row flex gap-6 border-t hairline py-7 last:border-b">
-              <svg viewBox="0 0 40 40" className="h-10 w-10 shrink-0" aria-hidden="true">
+            <li key={t} className="chk-row group flex gap-6 border-t hairline py-7 last:border-b">
+              <svg viewBox="0 0 40 40" className="h-10 w-10 shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.34,1.8,0.5,1)] group-hover:rotate-12 group-hover:scale-125" aria-hidden="true">
                 <circle className="chk-ring" cx="20" cy="20" r="18" fill="rgba(70,200,255,0.08)" stroke="rgba(70,200,255,0.55)" strokeWidth="1.2" />
                 <path className="chk-mark" d="M12.5 20.5l5 5 10-11" fill="none" stroke="#46c8ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset="0" />
               </svg>

@@ -16,12 +16,12 @@ export function Market() {
 
   useGSAP(
     () => {
-      if (!document.documentElement.classList.contains("motion") || !s) return;
+      if (!s) return;
       gsap.from(".ob-bar", {
-        scaleX: 0.04,
-        duration: 1.2,
-        ease: "expo.out",
-        stagger: 0.035,
+        scaleX: 0,
+        duration: 1.4,
+        ease: "elastic.out(1, 0.5)",
+        stagger: { each: 0.05, from: "start" },
         scrollTrigger: { trigger: ".ob", start: "top 80%", once: true },
       });
     },
@@ -60,7 +60,7 @@ export function Market() {
           </p>
         </div>
 
-        <figure className="ob card p-6 md:p-8" aria-label="Live NOID/USDT order book depth">
+        <figure className="ob card p-6 transition-transform duration-500 hover:-rotate-[0.6deg] md:p-8" aria-label="Live NOID/USDT order book depth">
           <div className="mb-5 flex items-center justify-between text-[12px] text-muted">
             <span>Bids, USDT</span>
             <span className="data">{s ? `mid ${s.mid.toFixed(4)}` : ""}</span>

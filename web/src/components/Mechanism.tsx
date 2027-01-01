@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
+import { confetti } from "./Playful";
 
 const steps = [
   {
@@ -39,14 +40,9 @@ export function Mechanism() {
 
   useGSAP(
     () => {
-      const motion = document.documentElement.classList.contains("motion");
       const mm = gsap.matchMedia();
 
       mm.add("(min-width: 1024px)", () => {
-        if (!motion) {
-          setStep(5);
-          return;
-        }
         const depth = { d: 0 };
         const tl = gsap.timeline({
           defaults: { ease: "none" },
@@ -59,6 +55,10 @@ export function Mechanism() {
             onUpdate: (self) => {
               const s = Math.min(steps.length - 1, Math.floor(self.progress * steps.length * 0.999));
               if (s !== stepRef.current) {
+                if (s === steps.length - 1 && stepRef.current < s) {
+                  const box = document.getElementById("contract-box")?.getBoundingClientRect();
+                  if (box) confetti(box.left + box.width * 0.85, box.top + box.height / 2, 80);
+                }
                 stepRef.current = s;
                 setStep(s);
               }
@@ -87,6 +87,7 @@ export function Mechanism() {
           .to("#t-pay", { opacity: 1, duration: 0.1 }, "<")
           .to("#t-pay", { motionPath: { path: "#p-pay", align: "#p-pay", alignOrigin: [0.5, 0.5] }, duration: 1.2 }, "<")
           .to(".m-pay-block", { fill: "rgba(70,200,255,0.9)", duration: 0.3 })
+          .fromTo(".m-pay-block", { scale: 1.25, svgOrigin: "310 125" }, { scale: 1, svgOrigin: "310 125", duration: 0.6, ease: "elastic.out(1, 0.35)" }, "<")
           .to("#t-pay", { opacity: 0, duration: 0.2 }, "<")
           // 4. depth
           .to(
@@ -106,7 +107,8 @@ export function Mechanism() {
           .to("#t-proof", { motionPath: { path: "#p-proof", align: "#p-proof", alignOrigin: [0.5, 0.5] }, duration: 1 }, "<")
           .to("#t-proof", { opacity: 0, duration: 0.2 })
           .to(".m-check", { strokeDashoffset: 0, duration: 0.5 }, "<")
-          .to("#contract-box", { stroke: "#46c8ff", duration: 0.4 }, "<")
+          .to("#contract-box", { stroke: "#c6ff6b", duration: 0.4 }, "<")
+          .fromTo(".m-check", { scale: 0.2, svgOrigin: "478 445" }, { scale: 1, svgOrigin: "478 445", duration: 0.7, ease: "elastic.out(1, 0.35)" }, "<")
           // 6. release
           .to("#p-release", { strokeDashoffset: 0, duration: 1 })
           .to("#t-release", { opacity: 1, duration: 0.1 }, "<")
@@ -123,11 +125,11 @@ export function Mechanism() {
 
   return (
     <section id="mechanism" ref={root} className="relative">
-      <div className="mech-pin flex min-h-screen items-center py-24 lg:py-0">
+      <div className="mech-pin flex min-h-screen items-center py-24 lg:pb-0 lg:pt-20">
         <div className="shell grid w-full gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
           <div>
             <span className="eyebrow">Mechanism</span>
-            <h2 className="mt-5 text-[clamp(2rem,3.2vw,2.9rem)] font-semibold leading-[1.05] tracking-[-0.035em]">A NOID payment that a Base contract can verify by itself.</h2>
+            <h2 className="display mt-5 text-[clamp(2rem,3.2vw,2.9rem)] font-bold leading-[1.04] tracking-[-0.03em]">A NOID payment that a Base contract can verify by itself.</h2>
 
             <ol className="mt-8 hidden flex-col gap-0.5 lg:flex">
               {steps.map((s, i) => (
@@ -204,7 +206,7 @@ export function Mechanism() {
               <rect className="m-vault-fill" x="356" y="414" width="52" height="62" rx="5" fill="rgba(70,200,255,0.32)" />
               <text x="382" y="496" textAnchor="middle" fill="#8893ab" fontSize="10" fontFamily="Geist Mono Variable, monospace">USDC</text>
               <circle cx="478" cy="445" r="26" fill="none" stroke="rgba(150,172,222,0.3)" strokeWidth="1.2" />
-              <path className="m-check" d="M466 446 l8 8 l16 -18" fill="none" stroke="#46c8ff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset="0" />
+              <path className="m-check" d="M466 446 l8 8 l16 -18" fill="none" stroke="#c6ff6b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset="0" />
 
               {/* seller */}
               <circle id="seller-ring" cx="750" cy="430" r="46" fill="rgba(16,25,49,0.95)" stroke="#46c8ff" strokeWidth="1.5" />
@@ -231,7 +233,7 @@ export function Mechanism() {
                 <path d="M-10 -13 h20 v22 l-4 -3 l-3 3 l-3 -3 l-3 3 l-3 -3 l-4 3 z" fill="#e9eef8" />
               </g>
               <g id="t-release" className="m-token" opacity="0">
-                <circle r="11" fill="#46c8ff" />
+                <circle r="11" fill="#c6ff6b" />
                 <text y="4" textAnchor="middle" fill="#03121d" fontSize="10" fontWeight="700" fontFamily="Geist Variable, sans-serif">$</text>
               </g>
             </svg>

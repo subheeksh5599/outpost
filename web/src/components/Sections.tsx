@@ -3,13 +3,13 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { Arrow, Magnetic } from "./Magnetic";
 import { X_URL } from "./Header";
+import { Tilt } from "./Playful";
 
 function useReveal(scope: RefObject<HTMLElement | null>) {
   useGSAP(
     () => {
-      if (!document.documentElement.classList.contains("motion")) return;
       gsap.utils.toArray<HTMLElement>(".rv").forEach((el) => {
-        gsap.from(el, { y: 36, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: el, start: "top 86%", once: true } });
+        gsap.from(el, { y: 60, rotation: 1.5, duration: 1.2, ease: "back.out(1.8)", scrollTrigger: { trigger: el, start: "top 88%", once: true } });
       });
     },
     { scope },
@@ -78,7 +78,7 @@ export function Quantum() {
           {pq.map(([part, verdict, body]) => {
             const yes = verdict === "Post-quantum";
             return (
-              <div key={part} className="rv card flex flex-col p-7">
+              <Tilt key={part} className="rv card flex flex-col p-7">
                 <span
                   className={`data w-fit rounded-full border px-3 py-1 text-[12px] ${
                     yes ? "border-accent/50 text-accent" : "border-line-strong text-muted"
@@ -86,9 +86,9 @@ export function Quantum() {
                 >
                   {verdict}
                 </span>
-                <h3 className="mt-6 text-[20px] font-medium tracking-[-0.015em]">{part}</h3>
+                <h3 className="display mt-6 text-[22px] font-bold tracking-[-0.015em]">{part}</h3>
                 <p className="mt-3 text-[15px] leading-relaxed text-soft">{body}</p>
-              </div>
+              </Tilt>
             );
           })}
         </div>
@@ -122,10 +122,10 @@ export function Status() {
         </div>
         <ul className="rv card divide-y divide-line">
           {status.map(([what, state, done]) => (
-            <li key={what} className="flex items-center justify-between gap-6 px-6 py-5 md:px-8">
+            <li key={what} className="flex items-center justify-between gap-6 px-6 py-5 transition-[padding,background-color] duration-300 hover:bg-raise/60 md:px-8 md:hover:pl-10">
               <span className="text-[16px]">{what}</span>
-              <span className={`flex shrink-0 items-center gap-2.5 text-[14px] ${done ? "text-accent" : "text-muted"}`}>
-                <span className={`h-2 w-2 rounded-full ${done ? "bg-accent" : "border border-line-strong"}`} />
+              <span className={`flex shrink-0 items-center gap-2.5 text-[14px] ${done ? "text-lime" : "text-muted"}`}>
+                <span className={`h-2 w-2 rounded-full ${done ? "pulse-dot bg-lime" : "border border-line-strong"}`} />
                 {state}
               </span>
             </li>
