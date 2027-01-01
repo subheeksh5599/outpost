@@ -19,7 +19,8 @@ import {IReceiptVerifier} from "./interfaces/IReceiptVerifier.sol";
 ///         4. requires the canonical stored header at `claimed_height` to carry `claimed_root` and
 ///            the summary's confirmation time (`verify_against_header`);
 ///         5. refuses trade and native-asset receipts, and pages that carry the contract-call bits.
-/// @dev Stateless. The whole hash schedule runs in Poseidon2b's flat basis: the basis change is
+/// @dev No owner and no settable state; the only storage is the page-hash memo (`pageHashOf`),
+///      which anyone can fill and which holds only results of a pure function. The whole hash schedule runs in Poseidon2b's flat basis: the basis change is
 ///      linear over XOR, so inputs are converted once and only the final digests are converted
 ///      back. Byte conventions follow Parano1d: a 32-byte digest is two 128-bit lanes, each the
 ///      little-endian reading of one 16-byte half.
