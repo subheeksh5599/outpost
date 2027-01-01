@@ -1,0 +1,12 @@
+[package]
+name = "outpost-vectors"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+noid_core = { path = "../../../parano1d-hunt/parano1d/noid_core" }
+noid_poseidon2b = { path = "../../../parano1d-hunt/parano1d/noid_poseidon2b" }
+serde_json = "1"
+
+[workspace]
