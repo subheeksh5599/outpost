@@ -28,7 +28,8 @@ const wallet = createWalletClient({ account: privateKeyToAccount(key), chain: ba
 const get = async (p: string) => (await fetch(API + p)).json() as Promise<any>;
 
 const [, tip] = await pub.readContract({ address: dep.headerStore, abi, functionName: "bestTip" });
-const { txs } = await get("/txs?limit=100&kind=payment");
+const { txs } = await get("/txs?limit=50&kind=payment");
+if (!txs) throw new Error("the data API returned no payment list");
 const t = txs.find((x: any) => x.kind === "payment" && x.pages === 1 && x.height > dep.checkpointHeight && x.height + 18 <= Number(tip));
 if (!t) throw new Error("no ordinary payment in the confirmed range yet; relay more blocks and run this again");
 const raw = (await get(`/tx/${t.txid}/receipt`)).receipt_hex as string;

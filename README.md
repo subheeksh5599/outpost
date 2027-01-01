@@ -8,14 +8,14 @@
 
 ![Status](https://img.shields.io/badge/status-live%20on%20testnet-2fbf7f)
 ![Network](https://img.shields.io/badge/Base%20Sepolia-deployed-0052ff)
-![Tests](https://img.shields.io/badge/forge%20tests-104%20passing-5b3df5)
+![Tests](https://img.shields.io/badge/forge%20tests-108%20passing-5b3df5)
 ![Reads](https://img.shields.io/badge/reads-Parano1d%20mainnet-111111)
 
 **[ Live site ↗ ](https://outpost-noid.vercel.app)** · **[ Open the app ↗ ](https://outpost-noid.vercel.app/app)** · **[ Design ↗ ](docs/DESIGN.md)** · **[ How it works ↓ ](#how-outpost-works)** · **[ Guarantees ↓ ](#where-each-guarantee-is-enforced)** · **[ Threat model ↗ ](docs/DESIGN.md#threat-model)** · **[ Build plan ↓ ](#build-plan)**
 
 </div>
 
-**Status, 1 January 2027: deployed on Base Sepolia.** The three contracts are live with verified source, the header store follows real Parano1d mainnet headers, and the live verifier has accepted a real mainnet NOID payment (see [Live status](#live-status)). A full order settled by a fresh NOID payment has run on a fork of Base Sepolia, not yet live.
+**Status, 1 January 2027: deployed on Base Sepolia.** The three contracts are live with verified source, and the live verifier has accepted a real mainnet NOID payment (see [Live status](#live-status)). A full order has been opened, reserved, claimed and settled through the web app on a fork of Base Sepolia, with live Parano1d blocks and a real payment another user had just made. It has not happened on the live network yet.
 
 Outpost lets a contract on Base decide by itself whether a NOID payment happened. Parano1d gives every payment to another address a receipt that stays checkable after nodes delete the block body. The last step of that check, whether the receipt matches the canonical header, needs a Parano1d node today. Outpost moves that step onto Base: a contract keeps its own copy of Parano1d's headers, checks their proof of work, and checks receipts against them.
 
@@ -31,20 +31,21 @@ NOID payment  +  its receipt  +  Parano1d headers 18 blocks deep  =  USDC releas
 |---|---|---|
 | Design | Written | [docs/DESIGN.md](docs/DESIGN.md) |
 | Poseidon2b in Solidity | Matches the reference Rust output on every vector; 396,855 gas per permutation | `contracts/test/Poseidon2b.t.sol` |
-| Header store | Live. Checks parent link, height, ASERT target, median time, proof of work, `log_slots` and most-work fork choice on real mainnet headers | [0xDE3AF21d…](https://sepolia.basescan.org/address/0xDE3AF21d73Dd388Fe9D0A2E9C91b9b7b2e533403), `HeaderStore.t.sol` (20 tests on 58 real headers) |
-| Receipt verifier | Live. Accepted real mainnet payment `ca1720ce…` (height 446,634) against the live header store | [0x925536DF…](https://sepolia.basescan.org/address/0x925536DFBECcE66bA1C1F98f054cC76877164Ac5), page cache tx [0x6c6eb31b…](https://sepolia.basescan.org/tx/0x6c6eb31b857adb41e433784212d8ae88f651b18e48f67bbefb47874a5ec733d7), 11 real receipts in `ReceiptVerifier.t.sol` |
-| Order book | Live. Order #0 opened on chain | [0x58b02260…](https://sepolia.basescan.org/address/0x58b022603D4D785b7125cF203fDcC0BF8A9a5209), [createOrder tx](https://sepolia.basescan.org/tx/0x5cfc7a2b9451af0491d752b04a7fc3a68d0a0537edefcd7a9a44682251024bb9), `OrderBook.t.sol` (48 tests) |
-| Header relayer | Working, run on demand. 24 real headers relayed past the checkpoint at 446,631 | `tools/relayer`, e.g. [0x79739a04…](https://sepolia.basescan.org/tx/0x79739a04b4fab9822f1ff083d4b28122a20608c04335e9453935267fdcb1dc3a) |
-| Web app | [Live](https://outpost-noid.vercel.app): landing page plus `/app` (orders, buy, order actions, payment check, relay status) | `web/` |
+| Header store | Live. Checks parent link, height, ASERT target, median time, proof of work, `log_slots` and most-work fork choice on real mainnet headers | [0xC8a44a17…](https://sepolia.basescan.org/address/0xC8a44a172162857b5302b2422B80C8f5704fadAC), `HeaderStore.t.sol` (20 tests on 58 real headers) |
+| Receipt verifier | Live. Accepted real mainnet payment `1dfaed2b…` (height 446,904) against the live header store | [0x7E7BCC52…](https://sepolia.basescan.org/address/0x7E7BCC52B94A39921A87ebd44c5b045Ee5cE497c), page cache tx [0xa0ce06f2…](https://sepolia.basescan.org/tx/0xa0ce06f2a8d5c72a50d8b99b1a34573be0db5db785092c2c8092f3cc9ed8f248), 11 real receipts in `ReceiptVerifier.t.sol` |
+| Order book | Live, no orders on this deployment yet | [0x2FdBac5b…](https://sepolia.basescan.org/address/0x2FdBac5b7E51A2475D1531cd58cA3452c025343C), `OrderBook.t.sol` and `OrderBookRealReceipt.t.sol` (52 tests) |
+| Header relayer | Working, run per session. 46 real headers posted past the checkpoint at 446,887 | `tools/relayer`, e.g. [0x69e00421…](https://sepolia.basescan.org/tx/0x69e0042185242637967cb490c74996d05171660d5c53b0afff5a785f2b112f3e) |
+| Web app | [Live](https://outpost-noid.vercel.app): landing page plus `/app` (trade, order actions, payment check, block sync) | `web/` |
 | Source verification | Exact match on Sourcify for all three contracts | [Sourcify](https://sourcify.dev/) |
-| Settlement with a fresh NOID payment | Run end to end on a fork of Base Sepolia with the real contracts, a real receipt and real headers. Not yet run live | Needs one new NOID payment after a reservation |
+| Settlement with a fresh NOID payment | Run end to end through the web app on a fork of Base Sepolia, with live headers and a real payment. Not yet run live | Needs one new NOID payment after a reservation |
 
 ### What changed from the design while building
 
 - **Claiming takes two transactions.** Checking a whole receipt costs more than Base's 16,777,216 gas cap per transaction. `cachePages` first stores each page's Poseidon2b hash (anyone can call it, and a wrong value cannot be stored), then `claim` fits under the cap. The app sends both.
 - **Headers come from Parano1d's own peer-to-peer network.** No public node serves raw headers, and the explorer leaves out the nonce and `tx_root`. The relayer syncs headers over P2P, checks each one with the reference code, and posts two per transaction (about 7.25M gas each).
 - **One deploy-time assumption.** The header store starts from a checkpoint: 36 real headers ending at 446,631. Only the checkpoint is hashed on chain; anyone can check the other links for free with `checkContextLink`.
-- **The relayer runs on demand.** Keeping the store at the tip all day costs about 0.12 test ETH per day at current gas, so it runs before an order needs it.
+- **The relayer runs in sessions.** Keeping the store at the tip all day costs about 0.1 test ETH. A fresh deployment from a recent checkpoint costs about 0.0001, so `tools/session.sh deploy` starts a session and `tools/session.sh watch` keeps it current.
+- **No reservations while the store is behind.** A payment counts only if its block is above the store's tip at reservation. If the store lags, a payment made earlier would pass that test, and a seller could pay without being able to claim in time. `reserve` now refuses when the newest stored block is more than 10 minutes old. The first deployment lacked this rule and has been replaced.
 
 ## What is post-quantum here, and what is not
 
@@ -101,15 +102,15 @@ Parano1d's documentation already splits receipt checking into two questions. Off
 
 1. Reserve an open order with a small USDC deposit. The reservation records the seller's Base payout address and the NOID address the payment will come from.
 2. Send an ordinary NOID payment of at least the order amount to the buyer's address, from that NOID address, with any Parano1d wallet.
-3. Export the receipt the wallet saved and paste its hex text into the app. When the block is 18 deep, the contract checks the receipt. After a 15-minute challenge window it pays the USDC and returns the deposit.
+3. Paste the payment's transaction ID into the app, which fetches the receipt, or paste the receipt hex the wallet saved. When the block is 18 deep, the contract checks the receipt. After a 15-minute challenge window it pays the USDC and returns the deposit.
 
 ### What the contract checks before it pays
 
 1. The receipt's transaction pages hash to its logical transaction ID, and the depth-8 Poseidon2b Merkle path leads from that ID to the claimed `tx_root`.
 2. The header store holds a header at the claimed height with that `tx_root` and timestamp, on the branch with the most work, at least 18 blocks below the tip.
-3. An output pays the order's NOID address at least the order amount.
+3. The payment's outputs pay the order's NOID address at least the order amount in total.
 4. The payment's `input_owner` is the NOID address the seller named when reserving.
-5. The block is newer than the reservation.
+5. The block is above the store's newest block at the time of the reservation, and that block was at most 10 minutes old.
 6. This logical transaction ID has never settled an order before.
 7. No heavier branch that drops the block appeared during the challenge window.
 
@@ -126,7 +127,7 @@ flowchart LR
   H["HeaderStore<br/>parent link, ASERT target,<br/>timestamps, proof of work, most work"]
   V["ReceiptVerifier<br/>pages, Merkle path,<br/>outputs, sender"]
   K["OrderBook<br/>USDC escrow, reserve,<br/>claim, refund"]
-  N -->|"paranoid_getHeaderByHeight"| R
+  N -->|"peer-to-peer header sync"| R
   R -->|"212-byte headers"| H
   W -->|"receipt hex"| A
   A -->|"lock, reserve, claim"| K
@@ -140,31 +141,32 @@ The relayer and the web app hold no authority. Base checks every header and ever
 
 | # | Guarantee | Enforced in | Test |
 |---|---|---|---|
-| 1 | No payout unless the receipt's Merkle path rebuilds a `tx_root` the store holds at that height | ReceiptVerifier | planned |
-| 2 | No payout unless that header is on the most-work branch and deep enough when the claim settles | HeaderStore, OrderBook | planned |
-| 3 | No payout unless an output pays the order's NOID address at least the order amount | ReceiptVerifier | planned |
-| 4 | No payout unless the payment came from the NOID address the seller named | ReceiptVerifier | planned |
-| 5 | No payout for a payment older than the reservation | OrderBook | planned |
-| 6 | One receipt settles at most one order | OrderBook | planned |
-| 7 | A payout goes only to the reserving seller's Base address | OrderBook | planned |
-| 8 | After the deadline, with nothing reserved or pending, the buyer can always take the USDC back | OrderBook | planned |
-| 9 | Every stored header passes Parano1d's header rules | HeaderStore | planned |
-| 10 | The store always switches to a heavier valid branch | HeaderStore | planned |
-| 11 | USDC leaves an order only as a refund to the buyer or a payout to the reserving seller | OrderBook | planned |
+| 1 | No payout unless the receipt's Merkle path rebuilds a `tx_root` the store holds at that height | ReceiptVerifier | `test_revert_pathSiblingChanged`, `test_revert_claimedRootChanged`, `testFuzz_anyCheckedByteFlipReverts` |
+| 2 | No payout unless that header is on the most-work branch and deep enough when the claim settles | HeaderStore, OrderBook | `test_revert_notDeepEnough`, `test_revert_settleAfterReorg`, `test_revert_settleWhenTipFellBelowDepth` |
+| 3 | No payout unless the payment's outputs pay the order's NOID address at least the order amount | OrderBook | `test_revert_insufficientAmount`, `test_revert_paymentToAnotherAddress`, `testFuzz_underpaymentRefused` |
+| 4 | No payout unless the payment came from the NOID address the seller named | OrderBook | `test_revert_wrongSender`, `test_revert_realReceiptWrongSeller` |
+| 5 | No payout for a payment in a block the store already held at reservation, and no reservation while the store is over 10 minutes behind | OrderBook | `test_revert_stalePaymentAtOrBelowReservedTip`, `test_revert_reserveWhileStoreIsBehind` |
+| 6 | One receipt settles at most one order | OrderBook | `test_revert_receiptUsedTwiceIsolated` |
+| 7 | A payout goes only to the reserving seller's Base address | OrderBook | `test_revert_nonReservingSellerClaims`, `test_settlePaysSellerUsdcAndDeposit` |
+| 8 | After the deadline, with nothing reserved or pending, the buyer can always take the USDC back | OrderBook | `test_refundAfterDeadlineWhenOpen`, `testFuzz_expireThenRefund` |
+| 9 | Every stored header passes Parano1d's header rules | HeaderStore | `test_acceptsRealMainnetRun`, `test_rejectsBadNonce`, `test_rejectsBadTarget`, `test_rejectsBadParent` |
+| 10 | The store always switches to a heavier valid branch | HeaderStore | `test_noPow_syntheticHeavierBranchReorgsAndRealBranchWinsBack` |
+| 11 | USDC leaves an order only as a refund to the buyer or a payout to the reserving seller | OrderBook | `testFuzz_fullPathConservesFunds` |
 
 ## Attack → test
 
 | The abuse | What answers it | Test |
 |---|---|---|
-| Edit the amount or recipient in a real receipt | The pages no longer hash to the leaf on the Merkle path | planned |
-| Replay one receipt for a second order | The logical transaction ID is already marked used | planned |
-| Claim with someone else's payment to the buyer's address | The sender must be the seller's named address, and the block must be newer than the reservation | planned |
-| The buyer pays their own address to cancel a seller's claim | Payouts go only to the reserving seller, and the buyer's payment fails the sender check | planned |
-| Claim from a block that is not final yet | Depth is checked at claim and again at settlement | planned |
-| Mine a private branch while nobody relays | Anyone can post the heavier real branch during the challenge window | planned |
-| Reserve every order and never pay | An expired reservation's deposit goes to the buyer | planned |
-| Post headers with weak proof of work or a wrong target | The header is refused | planned |
-| Post a timestamp far in the future | Refused beyond Base time plus 120 seconds | planned |
+| Edit the amount or recipient in a real receipt | The pages no longer hash to the leaf on the Merkle path | `test_revert_editedRealReceipt`, `test_revert_recipientChanged` |
+| Replay one receipt for a second order | The logical transaction ID is already marked used | `test_revert_receiptUsedTwiceIsolated` |
+| Claim with someone else's payment to the buyer's address | The sender must be the seller's named address, and the block must be newer than the reservation | `test_revert_wrongSender`, `test_revert_stalePaymentAtOrBelowReservedTip` |
+| The buyer pays their own address to cancel a seller's claim | Payouts go only to the reserving seller, and the buyer's payment fails the sender check | `test_revert_nonReservingSellerClaims`, `test_revert_wrongSender` |
+| Claim from a block that is not final yet | Depth is checked at claim and again at settlement | `test_revert_notDeepEnough` |
+| Mine a private branch while nobody relays | Anyone can post the heavier real branch during the challenge window | `test_challengeAfterReorgReopensAndPaysBuyer`, `test_realReceiptChallengedAfterReorg` |
+| Reserve every order and never pay | An expired reservation's deposit goes to the buyer | `test_expireReturnsDepositToBuyerAndReopens` |
+| Pay before reserving while the store is behind, then claim the old payment as new | Reservations are refused when the newest stored block is over 10 minutes old | `test_revert_reserveWhileStoreIsBehind` |
+| Post headers with weak proof of work or a wrong target | The header is refused | `test_rejectsBadNonce`, `test_rejectsBadTarget` |
+| Post a timestamp far in the future | Refused beyond Base time plus 120 seconds | `test_rejectsTimestampTooFarAhead` |
 
 ## Who controls what
 
@@ -180,17 +182,19 @@ The relayer and the web app hold no authority. Base checks every header and ever
 
 | Item | Gas | Source |
 |---|---|---|
-| One Poseidon2b permutation | about 430,000 | measured before the build ([method](docs/DESIGN.md#costs)) |
-| One header (proof-of-work digest plus block id) | about 6.9 million | estimate, about 16 permutations |
-| One receipt check | about 13 million | estimate, about 30 permutations |
+| One Poseidon2b permutation | 396,855 | measured, `test_gas_permuteFlat` |
+| One header (proof-of-work digest plus block id) | about 7.2 million | measured on Base Sepolia |
+| Storing one receipt page's hash | about 9.3 million | measured on Base Sepolia |
+| Claim, one-page receipt | about 8.3 million | measured, `test_realReceiptClaimAndSettle` |
+| Deploying all three contracts | about 21 million | measured on Base Sepolia |
 
-Parano1d's native-asset vaults research prices Base mainnet execution at about $0.0134 per million gas. At that rate a receipt check costs about $0.17 and checking every header costs about $265 a day. Base Sepolia gas is free, so the first deployment costs nothing to run. Before any mainnet deployment, headers move to optimistic posting, with a full check only when someone disputes one.
+Parano1d's native-asset vaults research prices Base mainnet execution at about $0.0134 per million gas. At that rate a claim with its page hash costs about $0.24 and checking every header costs about $280 a day. Base Sepolia gas is free, so the first deployment costs nothing to run. Before any mainnet deployment, headers move to optimistic posting, with a full check only when someone disputes one.
 
 ## Limitations
 
 - **Security rests on Parano1d's proof of work.** Whoever controls most of Parano1d's hash power for 18 blocks, about nine minutes, can fake a final payment on a private branch. Parano1d nodes refuse reorganisations deeper than 18 blocks, so that branch never pays its miner: the attacker gives up about 270 NOID of block rewards, roughly $40 on 30 December. Larger orders need a deeper depth, and the app will suggest one from the order's value.
 - **One honest relayer must be online.** The challenge window only helps if someone posts the real headers during it. Anyone can, and the authors will run one.
-- **Checking every header on Base mainnet is expensive**, about $265 a day. The design starts on Base Sepolia.
+- **Checking every header on Base mainnet is expensive**, about $280 a day. The design starts on Base Sepolia.
 - **A Parano1d consensus change needs a new deployment.** A proof-of-work or header-format upgrade would stop new headers from validating. One such upgrade exists in the code without a mainnet height (`MAINNET_PROOF_HASH_ACTIVATION_HEIGHT` is `None`).
 - **Receipts live on the seller's device.** The wallet saves them locally and does not restore them from the master secret. A seller who loses wallet data before exporting can rebuild a receipt only while nodes still keep the block body, which covers the latest 42 blocks.
 - **USDC's issuer can freeze addresses**, the order book included.
@@ -211,9 +215,9 @@ Step 0 can kill the design. If a header costs far more than the estimate, or the
 
 ## Tech stack
 
-| Layer | Planned |
+| Layer | Used |
 |---|---|
 | Contracts | Solidity, Foundry |
-| Relayer | Rust, on Parano1d's Apache-2.0 crates `noid_chain` and `noid_poseidon2b` |
+| Relayer | TypeScript and viem, reading headers from an independent Rust verifier that syncs Parano1d's peer-to-peer network |
 | Web app | TypeScript, React, viem |
 | Networks | Base Sepolia, reading Parano1d mainnet |

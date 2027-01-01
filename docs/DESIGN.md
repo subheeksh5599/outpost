@@ -118,7 +118,7 @@ flowchart LR
 
 These values are a starting point and will be tuned on Base Sepolia.
 
-A payment counts for a reservation only if its block is higher than the store's best tip at the moment of reserving. The buyer gives a fresh NOID address for each order, so no unrelated payment lands on it.
+A payment counts for a reservation only if its block is higher than the store's best tip at the moment of reserving. That only means "paid after reserving" while the store is current, so `reserve` refuses when the newest stored block is more than 10 minutes old by Parano1d block time. The same rule stops a seller from paying into an order they could not claim in time. The buyer gives a fresh NOID address for each order, so no unrelated payment lands on it.
 
 ## Threat model
 
