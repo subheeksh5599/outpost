@@ -76,14 +76,16 @@ fn h32(s: &str) -> [u8; 32] {
 fn scan() -> Vec<String> {
     let mut picked: Vec<String> = Vec::new();
     let mut have = BTreeSet::new();
-    // (pages, outputs) shapes wanted, and how many of each.
-    let wanted: [((u64, u64), usize); 6] = [
-        ((1, 2), 3),
-        ((1, 1), 2),
-        ((2, 1), 1),
-        ((2, 2), 1),
-        ((3, 2), 1),
-        ((4, 2), 1),
+    // (pages, outputs, inputs) shapes wanted, and how many of each.
+    let wanted: [((u64, u64, u64), usize); 8] = [
+        ((1, 2, 1), 3),
+        ((1, 1, 1), 2),
+        ((1, 1, 4), 1),
+        ((1, 2, 5), 1),
+        ((2, 1, 12), 1),
+        ((2, 2, 14), 1),
+        ((3, 2, 18), 1),
+        ((4, 2, 25), 1),
     ];
     let mut counts = vec![0usize; wanted.len()];
     let mut before: Option<u64> = None;
@@ -98,7 +100,11 @@ fn scan() -> Vec<String> {
             break;
         }
         for t in &txs {
-            let shape = (t["pages"].as_u64().unwrap_or(0), t["outputs"].as_u64().unwrap_or(0));
+            let shape = (
+                t["pages"].as_u64().unwrap_or(0),
+                t["outputs"].as_u64().unwrap_or(0),
+                t["inputs"].as_u64().unwrap_or(0),
+            );
             let txid = t["txid"].as_str().unwrap().to_string();
             for (i, (w, n)) in wanted.iter().enumerate() {
                 if *w == shape && counts[i] < *n && have.insert(txid.clone()) {
@@ -172,9 +178,16 @@ fn one(txid: &str) -> Option<Value> {
         "tx_index": receipt.tx_index,
         "tx_count": receipt.tx_count,
         "paged_spend_len": receipt.paged_spend.len(),
+        "contract_call": false,
     });
 
     if !is_trade && !is_native {
+        let intent_probe = PagedSpendIntent::from_bytes(&receipt.paged_spend).expect("paged spend");
+        let contract_call = intent_probe
+            .pages
+            .iter()
+            .any(|p| p.body.validity_bitmap & (noid_tx::PAGED_SPEND_CONTRACT_BIT | noid_tx::PAGED_SPEND_TERMINAL_BIT) != 0);
+        v["contract_call"] = json!(contract_call);
         let intent = PagedSpendIntent::from_bytes(&receipt.paged_spend).expect("paged spend");
         let facts = noid_tx::validate_paged_spend(&intent.pages).expect("valid paged spend");
         assert_eq!(facts.logical_txid.0, intent.logical_txid().0);
@@ -219,15 +232,22 @@ fn main() {
 
     let mut vectors = Vec::new();
     let mut refused = Vec::new();
+    let mut contract = Vec::new();
     for txid in payments.iter().chain(others.iter()) {
-        if refused.len() >= 2 && others.contains(txid) {
+        if refused.len() >= 2 && contract.len() >= 2 && others.contains(txid) {
             continue;
         }
         eprintln!("receipt {txid}");
         match one(txid) {
             Some(v) => {
                 let typed = v["is_trade"].as_bool().unwrap() || v["is_native"].as_bool().unwrap();
-                if typed {
+                if v["contract_call"].as_bool().unwrap() {
+                    // Experimental contract-call pages: valid for the reference, refused on Base.
+                    assert!(v["merkle_valid"].as_bool().unwrap() && v["header_valid"].as_bool().unwrap());
+                    if contract.len() < 2 {
+                        contract.push(v);
+                    }
+                } else if typed {
                     if refused.len() < 2 {
                         refused.push(v);
                     }
@@ -247,7 +267,13 @@ fn main() {
         "note": "Real mainnet receipts. Every decoded field was produced by the reference Rust crates; tx_root was also rebuilt from the block's transaction list.",
         "payments": vectors,
         "typed": refused,
+        "contract_call": contract,
     });
     std::fs::write(&out_path, serde_json::to_string_pretty(&doc).unwrap() + "\n").expect("write");
-    eprintln!("wrote {} payment and {} typed receipts to {out_path}", vectors.len(), refused.len());
+    eprintln!(
+        "wrote {} payment, {} typed and {} contract-call receipts to {out_path}",
+        vectors.len(),
+        refused.len(),
+        contract.len()
+    );
 }
