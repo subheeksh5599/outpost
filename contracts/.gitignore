@@ -2,3 +2,4 @@ out/
 cache/
 broadcast/**/dry-run/
 .env
+deployments/local-*.json
