@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, X } from "@phosphor-icons/react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { STATUS } from "./abi";
@@ -12,7 +13,7 @@ export function useEntrance(dep: unknown = null) {
     () => {
       const els = gsap.utils.toArray<HTMLElement>(".ga");
       if (!els.length) return;
-      gsap.from(els, { y: 18, duration: 0.9, ease: "power3.out", stagger: 0.07, clearProps: "transform" });
+      gsap.from(els, { y: 14, duration: 0.7, ease: "power3.out", stagger: 0.06, clearProps: "transform" });
     },
     { scope: ref, dependencies: [dep] },
   );
@@ -30,17 +31,15 @@ const statusTone: Record<string, string> = {
 
 export function StatusChip({ status }: { status: number }) {
   const name = STATUS[status] ?? "None";
-  const live = name === "Open" || name === "Reserved" || name === "Claimed";
   return (
     <span className={`inline-flex shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1 text-[13px] ${statusTone[name]}`}>
-      {live ? <span className="live-dot" /> : <span className="h-2 w-2 rounded-full bg-current opacity-60" />}
       {name}
     </span>
   );
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string; tone?: string }) {
-  return <div className={`ga card p-6 md:p-7 ${className}`}>{children}</div>;
+  return <div className={`ga card p-5 md:p-6 ${className}`}>{children}</div>;
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode; tone?: string }) {
@@ -54,9 +53,19 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 
 export function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line py-3 last:border-0">
-      <span className="shrink-0 text-[14px] font-normal text-muted">{k}</span>
-      <span className="min-w-0 text-right text-[15px] font-normal [overflow-wrap:anywhere]">{children}</span>
+    <div className="flex items-start justify-between gap-4 border-b border-line py-2.5 text-[15px] last:border-0">
+      <span className="shrink-0 text-muted">{k}</span>
+      <span className="num min-w-0 text-right [overflow-wrap:anywhere]">{children}</span>
+    </div>
+  );
+}
+
+/** A summary line inside a ticket. */
+export function Line({ k, children }: { k: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 text-[15px]">
+      <span className="text-muted">{k}</span>
+      <span className="num">{children}</span>
     </div>
   );
 }
@@ -174,43 +183,40 @@ export function CountdownRing({ start, end, now, size = 88 }: { start: number; e
 export type StepState = "done" | "now" | "wait" | "todo" | "fail";
 
 export function Step({ n, title, state, children }: { n: number; title: string; state: StepState; children?: ReactNode }) {
-  const badge =
-    state === "done" ? "bg-mint text-leaf" : state === "now" ? "bg-accent text-white" : state === "fail" ? "bg-rose text-[#9a2a60]" : "bg-accent-soft text-muted";
+  const badge = state === "done" ? "bg-accent text-white" : state === "now" ? "bg-ink text-white" : state === "fail" ? "bg-rose text-bad" : "bg-bg text-muted";
   return (
-    <li className={`flex gap-4 rounded-[16px] p-3 transition-colors ${state === "now" ? "bg-bg" : ""}`}>
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[9px] text-[15px] font-medium ${badge} ${state === "now" ? "pop" : ""}`}>
-        {state === "done" ? "✓" : state === "fail" ? "!" : n}
+    <li className="flex gap-3.5 py-2.5">
+      <span className={`num grid h-6 w-6 shrink-0 place-items-center rounded-full text-[13px] ${badge} ${state === "now" ? "pop" : ""}`}>
+        {state === "done" ? <Check weight="bold" className="h-3 w-3" /> : state === "fail" ? <X weight="bold" className="h-3 w-3" /> : n}
       </span>
-      <div className="min-w-0 pt-1">
-        <div className="text-[15px] font-medium">{title}</div>
-        {children && <div className="mt-1 text-[14px] leading-relaxed text-soft">{children}</div>}
+      <div className="min-w-0">
+        <div className={`text-[15px] ${state === "todo" ? "text-soft" : "font-medium"}`}>{title}</div>
+        {children && <div className="mt-0.5 text-[14px] leading-[1.5] text-muted">{children}</div>}
       </div>
     </li>
   );
 }
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "bad" | "good"; children: ReactNode }) {
-  const c = {
-    info: "bg-accent-soft text-soft",
-    warn: "bg-butter/70 text-[#6b5200]",
-    bad: "bg-rose/60 text-[#8a2457]",
-    good: "bg-mint/70 text-leaf",
-  }[tone];
-  return <div className={`rounded-[12px] px-4 py-3 text-[14px] font-normal leading-relaxed [overflow-wrap:anywhere] ${c}`}>{children}</div>;
+  const c = { info: "bg-bg text-soft", warn: "bg-butter/70 text-[#594400]", bad: "bg-rose/70 text-bad", good: "bg-mint/70 text-leaf" }[tone];
+  return <div className={`rounded-[10px] px-3.5 py-3 text-[14px] leading-[1.5] [overflow-wrap:anywhere] ${c}`}>{children}</div>;
 }
 
-export function Field({ label, hint, children, error }: { label: string; hint?: ReactNode; children: ReactNode; error?: string | null }) {
+export function Field({ label, right, hint, children, error }: { label: string; right?: ReactNode; hint?: ReactNode; children: ReactNode; error?: string | null }) {
   return (
-    <label className="block">
-      <span className="text-[14px] font-medium">{label}</span>
-      <div className="mt-2">{children}</div>
-      {error ? <span className="mt-1.5 block text-[13px] font-normal text-[#b0306a]">{error}</span> : hint ? <span className="mt-1.5 block text-[13px] text-muted">{hint}</span> : null}
-    </label>
+    <div>
+      <label className="block">
+        <span className="text-[14px]">{label}</span>
+        {right && <span className="num float-right text-[14px] text-muted">{right}</span>}
+        <span className="mt-2 block">{children}</span>
+      </label>
+      {error ? <span className="mt-1.5 block text-[13px] text-bad">{error}</span> : hint ? <span className="mt-1.5 block text-[13px] text-muted">{hint}</span> : null}
+    </div>
   );
 }
 
 export const inputCls =
-  "w-full rounded-[12px] border border-line-strong bg-white px-4 py-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-accent focus:shadow-[0_0_0_4px_rgb(45_79_208/0.12)]";
+  "h-[46px] w-full rounded-[11px] border border-line-strong bg-white px-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:shadow-[0_0_0_3px_rgb(45_79_208/0.14)]";
 
 /** Button that shows a spinner while its async action runs. */
 export function ActionButton({
@@ -244,7 +250,7 @@ export function ActionButton({
           if (alive.current) setBusy(false);
         }
       }}
-      className={`btn ${tone === "primary" ? "btn-primary" : "btn-soft"} h-12 justify-center px-6 text-[15px] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 ${className}`}
+      className={`btn ${tone === "primary" ? "btn-primary" : "btn-soft"} h-12 justify-center px-6 text-[15px] disabled:cursor-not-allowed disabled:bg-[#dbe1e7] disabled:text-[#646c7a] ${className}`}
     >
       {busy && <span className="spin h-4 w-4 rounded-full border-[3px] border-current border-r-transparent" />}
       {children}

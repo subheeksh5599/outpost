@@ -156,7 +156,7 @@ export const normalizeTxid = (v: string) => {
 
 export const fetchTx = (txid: string) => getJson<ExplorerTx>(`/tx/${txid}`);
 export const fetchReceipt = (txid: string) => getJson<ExplorerReceipt>(`/tx/${txid}/receipt`);
-export const fetchOverview = () => getJson<{ tip_height: number; tip_ts: number; tip_hash: string; noid_usd?: { price_usd: number } }>("/overview");
+export const fetchOverview = () => getJson<{ tip_height: number; tip_ts: number; tip_hash: string; noid_usd?: { price_usd: number; change_24h_pct?: number } }>("/overview");
 export const fetchBlocks = (limit = 20) =>
   getJson<{ height: number; hash?: string; ts: number; canonical: boolean; reward_micronoid?: string }[]>(`/blocks?limit=${limit}`);
 

@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChartLineUp, CubeFocus, ListChecks, ShieldCheck } from "@phosphor-icons/react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { formatEther } from "viem";
 import { CHAIN_ID, DEPLOYED, ETH_FAUCET, USDC_FAUCET, addrUrl } from "./config";
 import { connectWallet, disconnectWallet, restoreWallet, switchChain, useTxLog, useWallet, type TxEntry } from "./chain";
-import { useBalances, useNoidTip, useStoreTip } from "./hooks";
+import { useBalances } from "./hooks";
 import { fmt6, short } from "./noid";
 import { Link, usePath } from "./router";
 import { TxLink } from "./ui";
-import { OrdersPage } from "./pages/Orders";
-import { BuyPage } from "./pages/Buy";
+import { TradePage } from "./pages/Trade";
+import { MinePage } from "./pages/Mine";
+import { CheckPage } from "./pages/CheckPage";
 import { OrderPage } from "./pages/OrderPage";
 import { RelayPage } from "./pages/Relay";
 
 gsap.registerPlugin(useGSAP);
 
 const nav = [
-  ["Orders", "/app"],
-  ["Buy NOID", "/app/buy"],
-  ["Relay", "/app/relay"],
+  ["Trade", "/app", ChartLineUp],
+  ["My orders", "/app/mine", ListChecks],
+  ["Check a payment", "/app/check", ShieldCheck],
+  ["Block sync", "/app/relay", CubeFocus],
 ] as const;
 
 function WalletButton() {
@@ -36,7 +39,7 @@ function WalletButton() {
 
   if (!w.address)
     return (
-      <button type="button" onClick={connectWallet} disabled={w.connecting} className="btn btn-primary h-11 px-5 text-[15px]" data-testid="connect">
+      <button type="button" onClick={connectWallet} disabled={w.connecting} className="btn btn-primary h-10 px-4 text-[14px]" data-testid="connect">
         {w.connecting && <span className="spin h-4 w-4 rounded-full border-[3px] border-current border-r-transparent" />}
         Connect wallet
       </button>
@@ -47,7 +50,7 @@ function WalletButton() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`btn h-11 gap-2.5 px-4 text-[15px] ${wrong ? "bg-rose text-[#8a2457]" : "btn-soft"}`}
+        className={`btn h-10 gap-2.5 px-4 text-[14px] ${wrong ? "bg-rose text-[#8a2457]" : "btn-soft"}`}
         data-testid="wallet"
       >
         <span className={`h-2.5 w-2.5 rounded-full ${wrong ? "bg-[#d2457f]" : "live-dot"}`} />
@@ -133,7 +136,7 @@ function TxDock() {
   if (!log.length) return null;
   const active = log.filter((t) => t.status === "checking" || t.status === "signing" || t.status === "pending").length;
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3" data-testid="txdock">
+    <div className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3 md:bottom-5 md:left-[260px] md:right-auto md:items-start" data-testid="txdock">
       {open && (
         <div className="drop-in card max-h-[60vh] w-[380px] max-w-full overflow-y-auto p-4">
           <div className="mb-2 flex items-center justify-between px-1">
@@ -197,40 +200,18 @@ function NotDeployed() {
 
 function TestNotice() {
   return (
-    <p className="mb-9 max-w-[86ch] border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-soft" role="note" data-testid="test-notice">
-      <strong className="font-medium text-ink">Test version.</strong> USDC here is free test money, but NOID is real. You can open orders, reserve and
-      refund. Claims also need fresh Parano1d headers on Base, which are posted by hand for now.{" "}
-      <strong className="font-medium text-ink">Do not send real NOID to fill an order.</strong>
+    <p className="mb-5 text-[14px] leading-[1.5] text-soft" role="note" data-testid="test-notice">
+      Test version: USDC here is free test money, but NOID is real. <strong className="font-medium text-ink">Do not send real NOID to fill an order yet.</strong>
     </p>
   );
 }
 
-function Logo({ className = "" }: { className?: string }) {
-  return (
-    <a href="/" className={`flex items-center gap-2.5 ${className}`} aria-label="OutPost home">
-      <span aria-hidden="true" className="h-[25px] w-[35px] bg-current [mask:url(/mark.webp)_center/contain_no-repeat]" />
-      <span className="text-[19px] font-medium tracking-[-0.03em]">OutPost</span>
-    </a>
-  );
-}
-
-/** How far the headers on Base are behind Parano1d, always in view. */
-function ChainStatus() {
-  const { data: tip } = useStoreTip();
-  const { data: noid } = useNoidTip();
-  const row = (k: string, v: string) => (
-    <div className="flex justify-between">
-      <span className="text-moon/70">{k}</span>
-      <span className="num">{v}</span>
-    </div>
-  );
-  return (
-    <div className="grid gap-2 text-[14px]">
-      {row("Parano1d block", noid ? noid.tip_height.toLocaleString("en-US") : "·")}
-      {row("Copied to Base", tip ? Number(tip.height).toLocaleString("en-US") : "·")}
-    </div>
-  );
-}
+const Logo = () => (
+  <a href="/" className="flex items-center gap-2.5" aria-label="OutPost home">
+    <span aria-hidden="true" className="h-[22px] w-[31px] bg-current [mask:url(/mark.webp)_center/contain_no-repeat]" />
+    <span className="text-[18px] font-medium tracking-[-0.03em]">OutPost</span>
+  </a>
+);
 
 export default function AppRoot() {
   const path = usePath();
@@ -239,51 +220,71 @@ export default function AppRoot() {
   }, []);
   const orderMatch = path.match(/^\/app\/order\/(\d+)\/?$/);
   let page;
-  if (orderMatch) page = <OrderPage id={BigInt(orderMatch[1])} />;
-  else if (path.startsWith("/app/buy")) page = <BuyPage />;
-  else if (path.startsWith("/app/relay")) page = <RelayPage />;
-  else page = <OrdersPage />;
+  let title = "Trade";
+  if (orderMatch) {
+    page = <OrderPage id={BigInt(orderMatch[1])} />;
+    title = `Order ${orderMatch[1]}`;
+  } else if (path.startsWith("/app/mine")) {
+    page = <MinePage />;
+    title = "My orders";
+  } else if (path.startsWith("/app/check")) {
+    page = <CheckPage />;
+    title = "Check a payment";
+  } else if (path.startsWith("/app/relay")) {
+    page = <RelayPage />;
+    title = "Block sync";
+  } else page = <TradePage />;
+  const home = title === "Trade" || !!orderMatch;
 
-  const active = (href: string) => (href === "/app" ? path === "/app" || path === "/app/" || !!orderMatch : path.startsWith(href));
-
-  const go = (label: string, href: string, cls: string, on: string, off: string) => (
-    <Link key={href} to={href} className={`${cls} ${active(href) ? on : off}`}>
-      {label}
-    </Link>
-  );
+  const active = (href: string) => (href === "/app" ? home : path.startsWith(href));
 
   return (
-    <div className="min-h-[100svh] md:grid md:grid-cols-[264px_1fr]">
-      <aside className="sticky top-0 hidden h-[100svh] flex-col overflow-hidden bg-night text-moon md:flex">
-        <img src="/scene/rail.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="relative flex h-full flex-col p-5">
-          <Logo className="px-2 pt-2" />
-          <nav className="mt-10 grid gap-1" aria-label="App">
-            {nav.map(([l, h]) => go(l, h, "rounded-[10px] px-3 py-2.5 text-[16px] transition-colors", "bg-white/15 text-white", "text-moon/75 hover:bg-white/8 hover:text-white"))}
-          </nav>
-          <div className="mt-auto rounded-[14px] bg-night/75 p-4 backdrop-blur-md">
-            <ChainStatus />
-          </div>
+    <div className="min-h-[100svh] md:grid md:grid-cols-[232px_minmax(0,1fr)]">
+      <aside className="sticky top-0 hidden h-[100svh] flex-col border-r border-line bg-rail p-3 md:flex">
+        <div className="flex h-[48px] items-center px-2.5">
+          <Logo />
         </div>
+        <nav className="mt-4 grid gap-1" aria-label="App">
+          {nav.map(([label, href, Icon]) => (
+            <Link
+              key={href}
+              to={href}
+              aria-current={active(href) ? "page" : undefined}
+              className={`flex h-10 items-center gap-3 rounded-[10px] px-2.5 text-[15px] transition-colors ${active(href) ? "bg-white/75 font-medium" : "text-soft hover:bg-white/40 hover:text-ink"}`}
+            >
+              <Icon className="h-[19px] w-[19px]" weight={active(href) ? "fill" : "regular"} /> {label}
+            </Link>
+          ))}
+        </nav>
+        <a href="/" className="mt-auto flex h-10 items-center gap-3 rounded-[10px] px-2.5 text-[15px] text-soft hover:bg-white/40 hover:text-ink">
+          <ArrowLeft className="h-[18px] w-[18px]" /> Back to site
+        </a>
+        <p className="px-2.5 pb-2 pt-1 text-[13px] text-muted">Base Sepolia, test USDC</p>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-lg">
-          <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between gap-3 px-5 md:justify-end md:px-10">
-            <Logo className="md:hidden" />
+        <header className="sticky top-0 z-40 border-b border-line bg-bg">
+          <div className="flex h-[64px] items-center justify-between gap-3 px-4 md:px-7">
+            <span className="md:hidden">
+              <Logo />
+            </span>
+            <h1 className="text-[17px] font-medium tracking-[-0.02em] max-md:sr-only">{title}</h1>
             <WalletButton />
           </div>
-          <nav className="flex gap-1 overflow-x-auto px-4 pb-3 md:hidden" aria-label="App">
-            {nav.map(([l, h]) => go(l, h, "flex-1 whitespace-nowrap rounded-[10px] px-3 py-2 text-center text-[15px]", "bg-ink text-paper", "text-soft"))}
-          </nav>
         </header>
-        <main className="mx-auto max-w-[1240px] overflow-x-clip px-5 pb-32 pt-4 md:px-10">
+        <main className="mx-auto max-w-[1320px] px-4 pb-32 pt-5 md:px-7">
+          <TestNotice />
           {!DEPLOYED && <NotDeployed />}
-          <div key={orderMatch ? "order" : path}>{page}</div>
-          <div className="mt-14">
-            <TestNotice />
-          </div>
+          <div key={orderMatch ? path : title}>{page}</div>
         </main>
       </div>
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="App">
+        {nav.map(([label, href, Icon]) => (
+          <Link key={href} to={href} aria-current={active(href) ? "page" : undefined} className={`grid justify-items-center gap-1 py-2.5 text-[12px] ${active(href) ? "text-accent" : "text-muted"}`}>
+            <Icon className="h-[21px] w-[21px]" weight={active(href) ? "fill" : "regular"} />
+            {label === "Check a payment" ? "Check" : label}
+          </Link>
+        ))}
+      </nav>
       <TxDock />
     </div>
   );

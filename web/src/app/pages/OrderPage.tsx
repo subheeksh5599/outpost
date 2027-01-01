@@ -1,16 +1,17 @@
 import { useState } from "react";
+import { ArrowLeft } from "@phosphor-icons/react";
 import type { Address } from "viem";
 import { headerStoreAbi, orderBookAbi } from "../abi";
-import { approveUsdcIfNeeded, publicClient, runTx, useWallet, wouldSucceed } from "../chain";
+import { approveUsdcIfNeeded, connectWallet, publicClient, runTx, useWallet, wouldSucceed } from "../chain";
 import { CHALLENGE_SECONDS, DEPLOYED, HEADER_STORE, NOID_BLOCK_SECONDS, ORDER_BOOK, RESERVATION_SECONDS } from "../config";
-import { bumpOrders, useBlockTime, useEvents, useNow, useOrder, usePoll, useStoreTip, type ChainEvent, type Order } from "../hooks";
+import { bumpOrders, useEvents, useNow, useOrder, usePoll, useStoreTip, type ChainEvent, type Order } from "../hooks";
 import { fmt6, hexToNoidAddress, parseNoidOwner, short } from "../noid";
 import { PaymentCheck } from "../PaymentCheck";
 import { claimWithReceipt, type ClaimProgress } from "../claim";
 import { Link } from "../router";
 import { ActionButton, AddrLink, Card, Copy, CountdownRing, Empty, Field, Notice, Row, StatusChip, Step, TxLink, fmtDate, fmtDuration, inputCls, useEntrance, type StepState } from "../ui";
 import { confetti } from "../confetti";
-import { pricePerNoid } from "./Orders";
+import { pricePerNoid } from "./Trade";
 
 const ZERO = /^0x0*$/;
 const same = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -25,25 +26,30 @@ function NoidOwner({ hex }: { hex: string }) {
   return <Copy text={a ?? hex} show={short(a ?? hex, 10, 6)} />;
 }
 
-function EventRow({ e }: { e: ChainEvent }) {
-  const t = useBlockTime(e.blockNumber);
-  const words: Record<string, string> = {
-    OrderCreated: "Order opened",
-    Reserved: "Reserved by a seller",
-    Claimed: "Payment claimed",
-    Settled: "Settled, seller paid",
-    Challenged: "Challenged, back to open",
-    ReservationExpired: "Reservation expired",
-    Refunded: "Refunded to the buyer",
+/** Where the order stands, with a link for every step whose transaction is known. */
+function Progress({ o, events, now }: { o: Order; events: ChainEvent[]; now: number }) {
+  const hash = (name: string) => events.find((e) => e.name === name)?.txHash;
+  const link = (name: string) => {
+    const h = hash(name);
+    return h ? <TxLink hash={h} label="View transaction" /> : null;
   };
+  const done = (n: number): StepState => (o.status > n || o.status === 4 ? "done" : o.status === n ? "now" : "todo");
+  if (o.status === 5)
+    return (
+      <ol>
+        <Step n={1} title="Opened" state="done">{link("OrderCreated")}</Step>
+        <Step n={2} title="Refunded to the buyer" state="done">{link("Refunded")}</Step>
+      </ol>
+    );
   return (
-    <li className="drop-in flex items-center justify-between gap-3 rounded-[12px] bg-bg px-4 py-3">
-      <div className="min-w-0">
-        <div className="text-[14px] font-medium">{words[e.name] ?? e.name}</div>
-        <div className="text-[12px] text-muted">{t ? fmtDate(t) : `block ${e.blockNumber.toString()}`}</div>
-      </div>
-      <TxLink hash={e.txHash} />
-    </li>
+    <ol>
+      <Step n={1} title="Opened, USDC locked" state="done">{link("OrderCreated")}</Step>
+      <Step n={2} title="Reserved by a seller" state={done(1)}>
+        {o.status === 1 ? (Number(o.deadline) > now ? "Waiting for someone to take it" : "Nobody took it in time") : link("Reserved")}
+      </Step>
+      <Step n={3} title="NOID paid and claimed" state={o.status === 1 ? "todo" : done(2)}>{link("Claimed")}</Step>
+      <Step n={4} title="USDC paid to the seller" state={o.status === 4 ? "done" : o.status === 3 ? "now" : "todo"}>{link("Settled")}</Step>
+    </ol>
   );
 }
 
@@ -56,6 +62,7 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
   const late = Number(o.deadline) <= now;
   const [phase, setPhase] = useState<"idle" | "approve" | "reserve" | "done" | "fail">("idle");
   const go = async () => {
+    if (!me) return connectWallet();
     if (!parsed || !("hex" in parsed) || !ORDER_BOOK) return;
     setPhase("approve");
     if (!(await approveUsdcIfNeeded(ORDER_BOOK, dep, `Approve ${fmt6(dep)} USDC deposit`))) return setPhase("fail");
@@ -66,13 +73,13 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
   };
   return (
     <Card tone="bg-peach">
-      <h2 className="text-[22px] font-medium">Fill this order</h2>
-      <p className="mt-2 text-[14px] leading-relaxed text-soft">
+      <h2 className="text-[18px] font-medium tracking-[-0.02em]">Fill this order</h2>
+      <p className="mt-2 text-[15px] leading-[1.5] text-soft">
         Reserve it for {RESERVATION_SECONDS / 60} minutes with a {fmt6(dep)} USDC deposit, then pay {fmt6(o.noidAmount, 6)} NOID from the address you name here.
       </p>
       <div className="mt-5">
-        <Field label="NOID address you will pay from" error={parsed && "error" in parsed ? parsed.error : null} hint={parsed && "hex" in parsed ? <span className="data break-all">{/^o1/i.test(noid.trim()) ? parsed.hex : parsed.address}</span> : "The receipt's input must come from this address."}>
-          <input className={`${inputCls} data text-[14px]`} placeholder="o1… or 0x…" value={noid} onChange={(e) => setNoid(e.target.value)} data-testid="seller-noid" />
+        <Field label="NOID address you will pay from" error={parsed && "error" in parsed ? parsed.error : null} hint={parsed && "hex" in parsed ? <span className="data break-all">{/^o1/i.test(noid.trim()) ? parsed.hex : parsed.address}</span> : undefined}>
+          <input className={`${inputCls} data text-[14px]`} placeholder="o1..." value={noid} onChange={(e) => setNoid(e.target.value)} data-testid="seller-noid" />
         </Field>
       </div>
       <ol className="mt-4 flex flex-col gap-1">
@@ -83,8 +90,8 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
           Returned with the USDC when the order settles.
         </Step>
       </ol>
-      <ActionButton onClick={go} disabled={late || !parsed || !("hex" in parsed) || phase === "approve" || phase === "reserve"} className="mt-5 w-full">
-        {late ? "Past the deadline, no longer reservable" : me ? "Approve and reserve" : "Connect and reserve"}
+      <ActionButton onClick={go} disabled={late || (!!me && (!parsed || !("hex" in parsed) || phase === "approve" || phase === "reserve"))} className="mt-5 w-full">
+        {late ? "The deadline has passed" : !me ? "Connect wallet" : !parsed || !("hex" in parsed) ? "Add your NOID address" : "Approve and reserve"}
       </ActionButton>
     </Card>
   );
@@ -106,8 +113,8 @@ function ClaimPanel({ o, now }: { o: Order; now: number }) {
     <Card tone="bg-sky">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[22px] font-medium">Claim with your receipt</h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-soft">
+          <h2 className="text-[18px] font-medium tracking-[-0.02em]">Claim with your receipt</h2>
+          <p className="mt-2 text-[15px] leading-[1.5] text-soft">
             Pay {fmt6(o.noidAmount, 6)} NOID to <NoidOwner hex={o.noidRecipient} /> from <NoidOwner hex={o.sellerNoid} />, wait {o.minDepth} blocks, then claim.
           </p>
         </div>
@@ -166,8 +173,8 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
     <Card tone="bg-mint">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[22px] font-medium">Challenge window</h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-soft">
+          <h2 className="text-[18px] font-medium tracking-[-0.02em]">Challenge window</h2>
+          <p className="mt-2 text-[15px] leading-[1.5] text-soft">
             Anyone can settle once {CHALLENGE_SECONDS / 60} minutes pass and block {o.claimHeight.toLocaleString("en-US")} is still on the store's best chain.
           </p>
         </div>
@@ -188,7 +195,7 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
         )}
       </div>
       <SettleButton disabled={now < opens || !settle.data?.ok} onSettle={doSettle} label={now < opens ? `Settle in ${fmtDuration(opens - now)}` : "Settle"} />
-      {now >= opens && settle.data && !settle.data.ok && <p className="mt-2 text-[13px] font-normal text-[#8a2457]">Not yet: {settle.data.reason}</p>}
+      {now >= opens && settle.data && !settle.data.ok && <p className="mt-2 text-[13px] font-normal text-[#a8324a]">Not yet: {settle.data.reason}</p>}
       {challenge.data?.ok && (
         <ActionButton
           tone="soft"
@@ -220,7 +227,7 @@ function SettleButton({ disabled, onSettle, label }: { disabled: boolean; onSett
           setBusy(false);
         }
       }}
-      className="btn btn-primary mt-5 h-12 w-full justify-center text-[15px] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+      className="btn btn-primary mt-5 h-12 w-full justify-center text-[15px] disabled:cursor-not-allowed disabled:bg-[#dbe1e7] disabled:text-[#646c7a]"
       data-testid="settle"
     >
       {busy && <span className="spin h-4 w-4 rounded-full border-[3px] border-current border-r-transparent" />}
@@ -241,7 +248,7 @@ export function OrderPage({ id }: { id: bigint }) {
   if (!DEPLOYED)
     return (
       <div ref={ref}>
-        <Empty title={`Order #${id} does not exist`} tone="bg-butter">
+        <Empty title={`Order ${id} does not exist`} tone="bg-butter">
           The order book is not deployed yet. <Link to="/app" className="font-medium text-accent">Back to orders</Link>
         </Empty>
       </div>
@@ -259,7 +266,7 @@ export function OrderPage({ id }: { id: bigint }) {
   if (o.status === 0)
     return (
       <div ref={ref}>
-        <Empty title={`Order #${id} does not exist`}>
+        <Empty title={`Order ${id} does not exist`}>
           Nobody has opened an order with this number. <Link to="/app" className="font-medium text-accent">Back to orders</Link>
         </Empty>
       </div>
@@ -273,36 +280,45 @@ export function OrderPage({ id }: { id: bigint }) {
 
   return (
     <div ref={ref}>
-      <div className="ga flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <Link to="/app" className="text-[14px] font-medium text-accent">
-            ← All orders
-          </Link>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <h1 className="display">Order {o.id.toString()}</h1>
-            <StatusChip status={o.status} />
-          </div>
-          <p className="num mt-3 text-[20px] font-normal text-soft">
-            {fmt6(o.usdcAmount)} USDC for {fmt6(o.noidAmount, 6)} NOID{price != null && <span className="text-muted">, ${price.toFixed(4)} per NOID</span>}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-        <div className="flex flex-col gap-6">
-          <Card tone="bg-lilac">
-            <h2 className="mb-2 text-[20px] font-medium">Details</h2>
+      <Link to="/app" className="ga inline-flex items-center gap-2 text-[15px] text-soft hover:text-ink">
+        <ArrowLeft className="h-4 w-4" /> All orders
+      </Link>
+      <div className="mt-4 grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid min-w-0 grid-cols-1 gap-5">
+          <section className="ga card p-5 md:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="num text-[30px] font-medium leading-[1.15] tracking-[-0.04em] md:text-[38px]">
+                {fmt6(o.usdcAmount)} USDC <span className="text-muted">for</span> {fmt6(o.noidAmount, 6)} NOID
+              </div>
+              <StatusChip status={o.status} />
+            </div>
+            <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-3">
+              {[
+                ["Price per NOID", price != null ? `$${price.toFixed(4)}` : "-"],
+                [dl > now ? "Time left" : "Deadline", dl > now ? fmtDuration(dl - now) : "Passed"],
+                ["Blocks to wait", `${o.minDepth}, about ${Math.round((o.minDepth * NOID_BLOCK_SECONDS) / 60)} min`],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <div className="text-[14px] text-muted">{k}</div>
+                  <div className="num mt-1 text-[18px] font-medium tracking-[-0.02em]">{v}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <Card>
+            <h2 className="mb-2 text-[16px] font-medium">Progress</h2>
+            <Progress o={o} events={events} now={now} />
+          </Card>
+          <Card>
+            <h2 className="mb-2 text-[16px] font-medium">Details</h2>
             <Row k="Buyer">
               <AddrLink a={o.buyer} you={meBuyer} />
             </Row>
-            <Row k="Pays">{fmt6(o.usdcAmount, 6)} USDC</Row>
-            <Row k="Wants">{fmt6(o.noidAmount, 6)} NOID</Row>
             <Row k="NOID goes to">
               <NoidOwner hex={o.noidRecipient} />
             </Row>
-            <Row k="Minimum depth">{o.minDepth} blocks, about {fmtDuration(o.minDepth * NOID_BLOCK_SECONDS)}</Row>
             <Row k="Deadline">
-              {fmtDate(dl)} {dl > now ? <span className="text-muted">(in {fmtDuration(dl - now)})</span> : <span className="text-muted">(passed)</span>}
+              {fmtDate(dl)}
             </Row>
             {!ZERO.test(o.seller) && (
               <>
@@ -327,28 +343,14 @@ export function OrderPage({ id }: { id: bigint }) {
               </>
             )}
           </Card>
-          <Card>
-            <h2 className="text-[20px] font-medium">History</h2>
-            {events.length ? (
-              <ul className="mt-4 flex flex-col gap-2">
-                {events.map((e) => (
-                  <EventRow key={`${e.txHash}:${e.logIndex}`} e={e} />
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-[14px] text-muted">
-                {ev.scanning ? "Reading events from Base" : `No events for this order since block ${ev.from?.toString() ?? "·"}.`}
-              </p>
-            )}
-          </Card>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="grid min-w-0 grid-cols-1 gap-5 xl:sticky xl:top-[88px]">
           {o.status === 1 && !meBuyer && <ReservePanel o={o} me={w.address} />}
           {o.status === 1 && meBuyer && (
             <Card tone="bg-butter">
-              <h2 className="text-[22px] font-medium">Waiting for a seller</h2>
-              <p className="mt-2 text-[14px] leading-relaxed text-soft">
+              <h2 className="text-[18px] font-medium tracking-[-0.02em]">Waiting for a seller</h2>
+              <p className="mt-2 text-[15px] leading-[1.5] text-soft">
                 {dl > now ? `You can take the USDC back after the deadline, in ${fmtDuration(dl - now)}, if nobody has reserved it.` : "The deadline has passed. Take the USDC back."}
               </p>
               <ActionButton
@@ -361,7 +363,7 @@ export function OrderPage({ id }: { id: bigint }) {
               >
                 {dl > now ? `Refund in ${fmtDuration(dl - now)}` : "Refund USDC"}
               </ActionButton>
-              {dl <= now && refund.data && !refund.data.ok && <p className="mt-2 text-[13px] font-normal text-[#8a2457]">{refund.data.reason}</p>}
+              {dl <= now && refund.data && !refund.data.ok && <p className="mt-2 text-[13px] font-normal text-[#a8324a]">{refund.data.reason}</p>}
             </Card>
           )}
           {o.status === 1 && meBuyer && <ReservePanel o={o} me={w.address} />}
@@ -370,8 +372,8 @@ export function OrderPage({ id }: { id: bigint }) {
             <Card tone="bg-butter">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-[22px] font-medium">Reserved</h2>
-                  <p className="mt-2 text-[14px] leading-relaxed text-soft">
+                  <h2 className="text-[18px] font-medium tracking-[-0.02em]">Reserved</h2>
+                  <p className="mt-2 text-[15px] leading-[1.5] text-soft">
                     {meBuyer ? "A seller is paying you in NOID now." : "Another seller holds this order."} If no claim lands by {fmtDate(Number(o.reservedUntil))}, anyone can release it and the deposit goes to the buyer.
                   </p>
                 </div>
@@ -381,8 +383,8 @@ export function OrderPage({ id }: { id: bigint }) {
           )}
           {o.status === 2 && Number(o.reservedUntil) <= now && (
             <Card tone="bg-rose">
-              <h2 className="text-[22px] font-medium">Reservation lapsed</h2>
-              <p className="mt-2 text-[14px] leading-relaxed text-soft">No claim arrived in time. Anyone can reopen the order; the {fmt6(o.deposit)} USDC deposit goes to the buyer.</p>
+              <h2 className="text-[18px] font-medium tracking-[-0.02em]">Reservation lapsed</h2>
+              <p className="mt-2 text-[15px] leading-[1.5] text-soft">No claim arrived in time. Anyone can reopen the order; the {fmt6(o.deposit)} USDC deposit goes to the buyer.</p>
               <ActionButton
                 className="mt-5 w-full"
                 disabled={!expire.data?.ok}
@@ -393,14 +395,13 @@ export function OrderPage({ id }: { id: bigint }) {
               >
                 Expire reservation
               </ActionButton>
-              {expire.data && !expire.data.ok && <p className="mt-2 text-[13px] font-normal text-[#8a2457]">{expire.data.reason}</p>}
+              {expire.data && !expire.data.ok && <p className="mt-2 text-[13px] font-normal text-[#a8324a]">{expire.data.reason}</p>}
             </Card>
           )}
           {o.status === 3 && <SettlePanel o={o} now={now} me={w.address} />}
           {o.status === 4 && (
             <Card tone="bg-lilac">
-              <span aria-hidden="true" className="wiggle mb-4 inline-block text-[44px]">✦</span>
-              <h2 className="text-[24px] font-medium">Settled</h2>
+              <h2 className="text-[18px] font-medium tracking-[-0.02em]">Settled</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-soft">
                 The seller received {fmt6(o.usdcAmount)} USDC plus the {fmt6(o.deposit)} USDC deposit for a NOID payment Base checked itself.
               </p>
@@ -408,7 +409,7 @@ export function OrderPage({ id }: { id: bigint }) {
           )}
           {o.status === 5 && (
             <Card tone="bg-rose">
-              <h2 className="text-[24px] font-medium">Refunded</h2>
+              <h2 className="text-[18px] font-medium tracking-[-0.02em]">Refunded</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-soft">The buyer took the {fmt6(o.usdcAmount)} USDC back after the deadline.</p>
             </Card>
           )}

@@ -23,6 +23,8 @@
   --color-rose: #f3d8dd;
   --color-butter: #f3e6c2;
   --color-leaf: #1c6643;
+  --color-bad: #a8324a;
+  --color-rail: #dfe4ea;
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", monospace;
 }
@@ -119,8 +121,56 @@
   /* app surfaces */
   .card {
     background: var(--color-paper);
-    border-radius: 18px;
+    border-radius: 16px;
     border: 1px solid var(--color-line);
+  }
+  .seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--color-bg);
+    font-size: 14px;
+  }
+  .seg button {
+    padding: 6px 11px;
+    border-radius: 8px;
+    color: var(--color-muted);
+    white-space: nowrap;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .seg button:hover {
+    color: var(--color-ink);
+  }
+  .seg button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--color-ink);
+    box-shadow: 0 1px 2px rgb(16 19 26 / 0.12);
+  }
+  .seg-fill {
+    display: flex;
+  }
+  .seg-fill button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .unit {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--color-muted);
+    pointer-events: none;
+  }
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 1.4s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+  .beat {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: beat 2s ease-in-out infinite;
   }
   .shimmer {
     background: linear-gradient(100deg, #dfe5ea 30%, #f0f3f5 50%, #dfe5ea 70%);
@@ -216,6 +266,16 @@
   }
 }
 
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes beat {
+  50% {
+    transform: scale(1.5);
+  }
+}
 @keyframes shimmer {
   to {
     background-position: -220% 0;

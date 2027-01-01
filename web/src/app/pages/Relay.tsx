@@ -1,141 +1,103 @@
-import { CHECKPOINT_HEIGHT, DEPLOYED, HEADER_STORE, NOID_BLOCK_SECONDS, addrUrl } from "../config";
-import { scanOlder, useBlockTime, useEvents, useNow, useNoidTip, useStoreTip, type ChainEvent } from "../hooks";
+import { headerStoreAbi } from "../abi";
+import { publicClient } from "../chain";
+import { HEADER_STORE, MIN_DEPTH, NOID_BLOCK_SECONDS, addrUrl } from "../config";
+import { useNoidTip, useNow, usePoll, useStoreTip } from "../hooks";
 import { short } from "../noid";
-import { Card, Empty, TxLink, fmtDate, fmtDuration, useEntrance, Num } from "../ui";
+import { Notice, Num, fmtDate, fmtDuration, useEntrance } from "../ui";
 
+type Stored = { height: number; id: `0x${string}`; ts: number };
 
-function HeaderRow({ e }: { e: ChainEvent }) {
-  const t = useBlockTime(e.blockNumber);
-  return (
-    <li className="drop-in flex items-center justify-between gap-3 rounded-[12px] bg-bg px-4 py-3">
-      <div className="min-w-0">
-        <div className="num text-[15px] font-medium">Height {(e.args.height as bigint).toLocaleString("en-US")}</div>
-        <div className="data truncate text-[12px] text-muted">{short(e.args.id as string, 10, 8)}</div>
-      </div>
-      <div className="shrink-0 text-right text-[12px] text-muted">
-        <TxLink hash={e.txHash} />
-        <div>{t ? fmtDate(t) : `block ${e.blockNumber}`}</div>
-      </div>
-    </li>
+/** The newest headers the contract holds, read from its state. */
+function useStored(tip: bigint | null) {
+  return usePoll(
+    HEADER_STORE && tip != null ? `stored:${tip}` : null,
+    async (): Promise<Stored[]> => {
+      const heights = Array.from({ length: 20 }, (_, i) => tip! - BigInt(i));
+      const ids = await publicClient.multicall({
+        contracts: heights.map((h) => ({ address: HEADER_STORE!, abi: headerStoreAbi, functionName: "canonicalAt", args: [h] }) as const),
+        allowFailure: true,
+      });
+      const found = heights.flatMap((h, i) => (ids[i].status === "success" && !/^0x0+$/.test(ids[i].result as string) ? [{ height: Number(h), id: ids[i].result as `0x${string}` }] : []));
+      const hs = await publicClient.multicall({
+        contracts: found.map((x) => ({ address: HEADER_STORE!, abi: headerStoreAbi, functionName: "getHeader", args: [x.id] }) as const),
+        allowFailure: true,
+      });
+      return found.map((x, i) => ({ ...x, ts: hs[i].status === "success" ? Number((hs[i].result as { timestamp: bigint }).timestamp) : 0 }));
+    },
+    60000,
   );
 }
 
 export function RelayPage() {
-  const { data: tip, error: tipErr } = useStoreTip();
-  const { data: noid, error: noidErr } = useNoidTip();
-  const ev = useEvents();
+  const { data: tip, error } = useStoreTip();
+  const { data: noid } = useNoidTip();
+  const { data: stored } = useStored(tip?.height ?? null);
   const now = useNow();
-  const ref = useEntrance(tip ? "t" : "n");
-
-  const lag = tip && noid ? noid.tip_height - Number(tip.height) : null;
-  const headers = ev.events.filter((e) => e.name === "HeaderStored");
-  const tipAge = tip ? now - Number(tip.timestamp) : null;
-  const pct =
-    tip && noid && CHECKPOINT_HEIGHT != null && noid.tip_height > CHECKPOINT_HEIGHT
-      ? Math.max(3, Math.min(100, ((Number(tip.height) - CHECKPOINT_HEIGHT) / (noid.tip_height - CHECKPOINT_HEIGHT)) * 100))
-      : lag != null && lag <= 0
-        ? 100
-        : 3;
+  const ref = useEntrance();
+  const behind = tip && noid ? Math.max(0, noid.tip_height - Number(tip.height)) : null;
+  const cells = [
+    ["Parano1d is at block", noid?.tip_height ?? null, noid ? `Mined ${fmtDuration(now - noid.tip_ts)} ago` : "", "noid-tip"],
+    ["Base knows up to block", tip ? Number(tip.height) : null, tip ? `Mined ${fmtDuration(now - Number(tip.timestamp))} ago` : error ? "Trying again" : "", "store-tip"],
+    ["Behind by", behind, behind != null ? `About ${fmtDuration(behind * NOID_BLOCK_SECONDS)}` : "", "lag"],
+  ] as const;
 
   return (
-    <div ref={ref}>
-      <div className="ga flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h1 className="display">Parano1d headers on Base</h1>
-          <p className="text-[17px] leading-[1.55] text-soft mt-3 max-w-[600px]">Anyone can post Parano1d block headers to the store. Claims wait until the paid block is deep enough here.</p>
-        </div>
-        {HEADER_STORE && (
-          <a href={addrUrl(HEADER_STORE)} target="_blank" rel="noreferrer" className="text-[15px] text-soft hover:text-accent">
-            Header store <span className="data">{short(HEADER_STORE)}</span>
-          </a>
-        )}
-      </div>
-
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        <Card tone="bg-sky">
-          <div className="text-[13px] font-normal text-muted">Best tip on Base</div>
-          <div className="num mt-2 text-[40px] font-medium leading-none tracking-[-0.03em]" data-testid="store-tip">
-            {tip ? <Num value={Number(tip.height)} /> : <span className="text-muted">{DEPLOYED ? "·" : "none"}</span>}
-          </div>
-          <div className="mt-2 text-[13px] text-muted">
-            {!DEPLOYED ? "Header store not deployed yet" : tipErr ? "Read failed, retrying" : tip ? `Block time ${fmtDate(Number(tip.timestamp))}` : "Reading"}
-          </div>
-        </Card>
-        <Card tone="bg-peach">
-          <div className="text-[13px] font-normal text-muted">Parano1d mainnet tip</div>
-          <div className="num mt-2 text-[40px] font-medium leading-none tracking-[-0.03em]" data-testid="noid-tip">
-            {noid ? <Num value={noid.tip_height} /> : <span className="text-muted">·</span>}
-          </div>
-          <div className="mt-2 text-[13px] text-muted">{noidErr ? "Explorer unavailable" : noid ? `Last block ${fmtDuration(Date.now() / 1000 - noid.tip_ts)} ago` : "Reading"}</div>
-        </Card>
-        <Card tone="bg-mint">
-          <div className="text-[13px] font-normal text-muted">Lag</div>
-          <div className="num mt-2 text-[40px] font-medium leading-none tracking-[-0.03em]" data-testid="lag">
-            {lag != null ? <Num value={lag} /> : <span className="text-muted">{DEPLOYED ? "·" : "none"}</span>}
-            {lag != null && <span className="ml-2 text-[18px] text-muted">blocks</span>}
-          </div>
-          <div className="mt-2 text-[13px] text-muted">
-            {lag != null ? (lag <= 0 ? "Base is level with mainnet" : `About ${fmtDuration(lag * NOID_BLOCK_SECONDS)} of Parano1d time behind`) : DEPLOYED ? "Reading" : "Nothing relayed yet"}
-          </div>
-        </Card>
-      </div>
-
-      {DEPLOYED && lag != null && (
-        <div className="ga card mt-4 p-5">
-          <div className="flex items-center justify-between text-[13px] font-normal text-muted">
-            <span>{CHECKPOINT_HEIGHT != null ? `Checkpoint ${CHECKPOINT_HEIGHT.toLocaleString("en-US")}` : "Store"}</span>
-            <span>Mainnet tip</span>
-          </div>
-          <div className="mt-2 h-4 overflow-hidden rounded-full bg-accent-soft">
-            <div className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-[cubic-bezier(0.34,1.5,0.5,1)]" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="mt-2 text-[13px] text-muted">
-            {tipAge != null && `The stored tip block is ${fmtDuration(tipAge)} old.`}
-            {CHECKPOINT_HEIGHT != null && ` ${pct.toFixed(0)}% of the way from the checkpoint to mainnet's tip.`}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-10">
-        <div className="ga flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[26px] font-medium tracking-[-0.01em]">Latest stored headers</h2>
-          {DEPLOYED && (
-            <span className="text-[13px] text-muted">
-              {ev.scanning ? "Scanning Base" : ev.from != null && ev.to != null ? `Base blocks ${ev.from.toString()} to ${ev.to.toString()}` : ""}
-            </span>
-          )}
-        </div>
-        <div className="mt-5">
-          {!DEPLOYED ? (
-            <Empty title="No headers relayed yet" tone="bg-butter">
-              The header store is not deployed, so no Parano1d header is on Base yet.
-            </Empty>
-          ) : headers.length === 0 ? (
-            <Empty title={ev.scanning ? "Reading events" : "No headers in this range"}>
-              {ev.error ? `Event read failed: ${ev.error}` : "No HeaderStored event in the scanned Base blocks."}
-              {!ev.scanning && ev.from != null && (
-                <button type="button" onClick={scanOlder} className="mt-3 block font-medium text-accent">
-                  Look further back
-                </button>
-              )}
-            </Empty>
-          ) : (
-            <div className="ga card p-4">
-              <ul className="grid gap-2 md:grid-cols-2">
-                {headers.slice(0, 24).map((e) => (
-                  <HeaderRow key={`${e.txHash}:${e.logIndex}`} e={e} />
-                ))}
-              </ul>
-              <div className="mt-3 flex items-center justify-between px-1 text-[13px] text-muted">
-                <span>{headers.length} headers in the scanned range</span>
-                <button type="button" onClick={scanOlder} disabled={ev.scanning} className="font-medium text-accent disabled:opacity-50">
-                  Look further back
-                </button>
+    <div ref={ref} className="grid grid-cols-1 gap-5">
+      <section className="ga card">
+        <div className="grid divide-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
+          {cells.map(([k, v, note, id]) => (
+            <div key={k} className="p-5 md:p-6">
+              <div className="text-[14px] text-muted">{k}</div>
+              <div className="num mt-1.5 text-[32px] font-medium leading-none tracking-[-0.04em]" data-testid={id}>
+                {v != null ? <Num value={v} /> : <span className="shimmer inline-block h-[30px] w-[130px] rounded-[8px]" />}
               </div>
+              <div className="num mt-2 min-h-[20px] text-[14px] text-muted">{note}</div>
             </div>
+          ))}
+        </div>
+        <div className="border-t border-line p-5 md:px-6">
+          {behind != null && behind > MIN_DEPTH ? (
+            <Notice tone="warn">Base has not been given the newest blocks. A NOID payment made now cannot be claimed until someone posts them.</Notice>
+          ) : (
+            <p className="text-[15px] leading-[1.55] text-soft">Base checks the proof of work on every block it is given. Anyone can post them, and nobody can post a false one.</p>
           )}
         </div>
-      </div>
+      </section>
+
+      <section className="ga card overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 md:px-6">
+          <h2 className="text-[16px] font-medium">Newest blocks on Base</h2>
+          {HEADER_STORE && (
+            <a href={addrUrl(HEADER_STORE)} target="_blank" rel="noreferrer" className="text-[14px] text-accent hover:underline">
+              View contract
+            </a>
+          )}
+        </div>
+        {!stored ? (
+          <div className="shimmer m-5 h-[280px] rounded-[10px]" />
+        ) : (
+          <table className="num w-full text-left text-[15px]">
+            <thead className="text-[13px] text-muted">
+              <tr className="[&>th]:px-5 [&>th]:py-2.5 [&>th]:font-normal md:[&>th]:px-6">
+                <th>Block</th>
+                <th className="max-md:hidden">Block ID</th>
+                <th>Mined</th>
+                <th className="text-right">Depth</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stored.map((s, i) => (
+                <tr key={s.id} className="border-t border-line [&>td]:px-5 [&>td]:py-3 md:[&>td]:px-6">
+                  <td className="font-medium">{s.height.toLocaleString("en-US")}</td>
+                  <td className="data text-[14px] text-soft max-md:hidden">{short(s.id, 14, 10)}</td>
+                  <td className="text-soft">{s.ts ? fmtDate(s.ts) : "-"}</td>
+                  <td className="text-right">{i >= MIN_DEPTH ? <span className="text-accent">Final</span> : i}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   );
 }

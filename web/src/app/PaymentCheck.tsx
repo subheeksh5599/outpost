@@ -15,7 +15,11 @@ import {
   type ExplorerReceipt,
   type ExplorerTx,
 } from "./noid";
+import { Check as Tick, DotsThree, Info, X } from "@phosphor-icons/react";
 import { ActionButton, Field, Notice, fmtDuration, inputCls } from "./ui";
+
+/** A real mainnet payment whose block is stored on Base. */
+const SAMPLE = "ca1720ce05d56ed198971b5b73a28ef33e6ec3f7eac89e2871effdaaaa467ee5";
 
 export type Check = { label: string; state: "pass" | "fail" | "wait" | "info"; detail?: string };
 
@@ -34,12 +38,14 @@ type Loaded = {
 
 function CheckRow({ c }: { c: Check }) {
   const tone = { pass: "bg-mint text-leaf", fail: "bg-rose text-[#8a2457]", wait: "bg-butter text-[#7a5b00]", info: "bg-accent-soft text-accent" }[c.state];
-  const mark = { pass: "✓", fail: "✕", wait: "…", info: "i" }[c.state];
+  const Mark = { pass: Tick, fail: X, wait: DotsThree, info: Info }[c.state];
   return (
-    <li className="drop-in flex gap-3 rounded-[12px] bg-bg p-3">
-      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[10px] text-[13px] font-medium ${tone}`}>{mark}</span>
+    <li className="drop-in flex gap-3 border-b border-line py-3 last:border-0">
+      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${tone}`}>
+        <Mark weight="bold" className="h-3 w-3" />
+      </span>
       <div className="min-w-0">
-        <div className="text-[14px] font-medium">{c.label}</div>
+        <div className="text-[15px]">{c.label}</div>
         {c.detail && <div className="mt-0.5 text-[13px] leading-relaxed text-soft [overflow-wrap:anywhere]">{c.detail}</div>}
       </div>
     </li>
@@ -228,7 +234,7 @@ export function PaymentCheck({
   const r = data?.receipt;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-1 rounded-full bg-bg p-1 text-[14px] font-normal">
+      <div className="seg seg-fill">
         {(["txid", "hex"] as const).map((m) => (
           <button
             key={m}
@@ -238,28 +244,37 @@ export function PaymentCheck({
               setData(null);
               setErr(null);
             }}
-            className={`flex-1 rounded-full px-3 py-2 ${mode === m ? "bg-paper text-accent" : "text-muted"}`}
+            aria-pressed={mode === m}
           >
-            {m === "txid" ? "NOID txid" : "Receipt hex"}
+            {m === "txid" ? "Transaction ID" : "Receipt"}
           </button>
         ))}
       </div>
-      <Field label={mode === "txid" ? "Parano1d transaction id" : "Receipt exported from the wallet"} error={err}>
+      <Field label={mode === "txid" ? "Parano1d transaction ID" : "Receipt from your wallet"}
+        error={err}
+        right={
+          mode === "txid" && !order ? (
+            <button type="button" onClick={() => setInput(SAMPLE)} className="text-accent hover:underline">
+              Use a real example
+            </button>
+          ) : undefined
+        }
+      >
         {mode === "txid" ? (
           <input className={`${inputCls} data text-[14px]`} placeholder="64 hex characters" value={input} onChange={(e) => setInput(e.target.value)} data-testid="txid" />
         ) : (
-          <textarea className={`${inputCls} data min-h-[120px] text-[13px]`} placeholder="hex text" value={input} onChange={(e) => setInput(e.target.value)} />
+          <textarea className={`${inputCls} data min-h-[120px] py-3 text-[13px]`} placeholder="hex text" value={input} onChange={(e) => setInput(e.target.value)} />
         )}
       </Field>
-      <ActionButton onClick={load} disabled={!input.trim()} tone="soft">
-        {mode === "txid" ? "Fetch receipt and check" : "Check receipt"}
+      <ActionButton onClick={load} disabled={!input.trim()}>
+        Check payment
       </ActionButton>
       {r && (
-        <div className="drop-in rounded-[16px] bg-bg p-4 text-[14px]">
+        <div className="drop-in rounded-[11px] bg-bg p-4 text-[14px]">
           <div className="flex items-center justify-between">
-            <span className="font-medium">Outputs</span>
+            <span className="font-medium">Paid out</span>
             <span className="text-muted">
-              block {r.height.toLocaleString("en-US")} · {new Date(r.confirmed_unix * 1000).toLocaleString("en-GB")}
+              block {r.height.toLocaleString("en-US")}, {new Date(r.confirmed_unix * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
             </span>
           </div>
           <ul className="mt-2 flex flex-col gap-1.5">
@@ -275,13 +290,13 @@ export function PaymentCheck({
         </div>
       )}
       {checks.length > 0 && (
-        <ul className="flex flex-col gap-2" data-testid="checks">
+        <ul data-testid="checks">
           {checks.map((c) => (
             <CheckRow key={c.label} c={c} />
           ))}
         </ul>
       )}
-      {data && !order && <Notice>Open a reserved order to compare this payment with its recipient, amount and seller address.</Notice>}
+      {data && !order && allPass && <Notice tone="good">Base accepts this payment. In an order, the amount and both addresses would be checked too.</Notice>}
     </div>
   );
 }
