@@ -5,13 +5,14 @@ import { useGSAP } from "@gsap/react";
 import { formatEther } from "viem";
 import { CHAIN_ID, DEPLOYED, ETH_FAUCET, USDC_FAUCET, addrUrl } from "./config";
 import { connectWallet, disconnectWallet, restoreWallet, switchChain, useTxLog, useWallet, type TxEntry } from "./chain";
-import { useBalances } from "./hooks";
+import { useBalances, useSelling } from "./hooks";
 import { fmt6, short } from "./noid";
 import { Link, usePath } from "./router";
-import { TxLink } from "./ui";
+import { Notice, TxLink } from "./ui";
 import { TradePage } from "./pages/Trade";
 import { MinePage } from "./pages/Mine";
 import { CheckPage } from "./pages/CheckPage";
+import { WalletChooser } from "./WalletChooser";
 import { OrderPage } from "./pages/OrderPage";
 import { RelayPage } from "./pages/Relay";
 
@@ -39,7 +40,7 @@ function WalletButton() {
 
   if (!w.address)
     return (
-      <button type="button" onClick={connectWallet} disabled={w.connecting} className="btn btn-primary h-10 px-4 text-[14px]" data-testid="connect">
+      <button type="button" onClick={() => connectWallet()} disabled={w.connecting} className="btn btn-primary h-10 px-4 text-[14px]" data-testid="connect">
         {w.connecting && <span className="spin h-4 w-4 rounded-full border-[3px] border-current border-r-transparent" />}
         Connect wallet
       </button>
@@ -199,11 +200,22 @@ function NotDeployed() {
 }
 
 function TestNotice() {
+  const selling = useSelling();
   return (
     <p className="mb-5 text-[14px] leading-[1.5] text-soft" role="note" data-testid="test-notice">
-      Test version: USDC here is free test money, but NOID is real. <strong className="font-medium text-ink">Do not send real NOID to fill an order yet.</strong>
+      Test version: USDC here is free test money, but NOID is real.{" "}
+      <strong className="font-medium text-ink">{selling?.open ? "Only send NOID you are happy to swap for test USDC." : "Selling is paused, so do not send NOID to fill an order."}</strong>
     </p>
   );
+}
+
+function WalletError() {
+  const { error } = useWallet();
+  return error ? (
+    <div className="mb-5" role="alert">
+      <Notice tone="bad">Your wallet said: {error}</Notice>
+    </div>
+  ) : null;
 }
 
 const Logo = () => (
@@ -274,6 +286,7 @@ export default function AppRoot() {
         <main className="mx-auto max-w-[1320px] px-4 pb-32 pt-5 md:px-7">
           <TestNotice />
           {!DEPLOYED && <NotDeployed />}
+          <WalletError />
           <div key={orderMatch ? path : title}>{page}</div>
         </main>
       </div>
@@ -286,6 +299,7 @@ export default function AppRoot() {
         ))}
       </nav>
       <TxDock />
+      <WalletChooser />
     </div>
   );
 }

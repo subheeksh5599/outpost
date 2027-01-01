@@ -34,6 +34,14 @@ contract OrderBookRealReceiptTest is ReceiptVectors {
         usdc.approve(address(book), type(uint256).max);
     }
 
+    /// The moment before the payment's block arrives: tip one below it, Base time at the tip.
+    function _tipJustBefore(uint256 i, uint64 h) internal {
+        uint64 t = store.getHeader(store.canonicalAt(_height(i))).timestamp - 30;
+        store.put(h - 1, keccak256("previous block"), t);
+        store.setTip(h - 1);
+        vm.warp(t);
+    }
+
     /// Opens an order matching payment `i` (its first output's owner and amount), reserves it with
     /// the payment's real sender while the store's tip is just below the payment's block, then
     /// makes the block 18 deep.
@@ -41,7 +49,7 @@ contract OrderBookRealReceiptTest is ReceiptVectors {
         r = _receipt(i);
         uint64 h = _height(i);
         _loadHeader(store, i);
-        store.setTip(h - 1);
+        _tipJustBefore(i, h);
         bytes32 recip = vm.parseJsonBytes32(vec, _k(i, "outputs[0].owner"));
         uint64 amount = uint64(vm.parseJsonUint(vec, _k(i, "outputs[0].amount")));
         vm.prank(BUYER);
@@ -90,7 +98,7 @@ contract OrderBookRealReceiptTest is ReceiptVectors {
         bytes memory r = _receipt(i);
         uint64 h = _height(i);
         _loadHeader(store, i);
-        store.setTip(h - 1);
+        _tipJustBefore(i, h);
         vm.prank(BUYER);
         uint256 id = book.createOrder(
             100e6,
@@ -111,6 +119,7 @@ contract OrderBookRealReceiptTest is ReceiptVectors {
         uint256 i = 0;
         bytes memory r = _receipt(i);
         _loadHeader(store, i); // tip is now the payment's own height
+        vm.warp(store.getHeader(store.canonicalAt(_height(i))).timestamp);
         vm.prank(BUYER);
         uint256 id = book.createOrder(
             100e6,

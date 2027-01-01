@@ -10,7 +10,9 @@
 // Usage:
 //   node relay.ts [--dry-run] [--count N] [--batch 2] [--no-sync]
 //                 [--store 0x..] [--rpc URL] [--data-dir DIR] [--paramo1d BIN] [--artifacts DIR]
-//                 [--tip WEI] [--min-balance ETH]
+//                 [--tip WEI] [--min-balance ETH] [--watch SECONDS] [--hours H]
+// --watch keeps going: sync, post what is new, wait, repeat. It stops after --hours (default 2) or
+// when the balance reaches the reserve. A failed round is reported and retried on the next one.
 // Defaults come from ../../contracts/deployments/base-sepolia.json and ../../contracts/.env.
 // The private key is read from contracts/.env inside this process only and never printed.
 // --dry-run sends nothing: every batch is simulated with eth_call and priced with eth_estimateGas
@@ -97,8 +99,8 @@ class HeaderFile {
   }
 }
 
-async function main() {
-  const o = args();
+/** One sync-and-post round. Returns false when the balance reserve stopped it. */
+async function round(o: Record<string, string | boolean>): Promise<boolean> {
   const env = readEnv(join(ROOT, "contracts/.env"));
   const depPath = join(ROOT, "contracts/deployments/base-sepolia.json");
   const dep = existsSync(depPath) ? JSON.parse(readFileSync(depPath, "utf8")) : {};
@@ -107,7 +109,7 @@ async function main() {
   const rpc = (o.rpc as string) || env.BASE_SEPOLIA_RPC || "https://sepolia.base.org";
   const dry = !!o["dry-run"];
   const batch = Number(o.batch ?? 2);
-  const count = Number(o.count ?? 20);
+  const count = Number(o.count ?? (o.watch ? 400 : 20));
   const dataDir = resolve((o["data-dir"] as string) || join(process.env.HOME!, ".outpost/paramo1d-mainnet"));
 
   if (!o["no-sync"]) {
@@ -142,7 +144,8 @@ async function main() {
   const last = Math.min(file.count - 1, h + count);
   if (last <= h) {
     console.log("store is up to date with the file");
-    return;
+    file.close();
+    return true;
   }
 
   const key = env.DEPLOYER_PRIVATE_KEY as Hex | undefined;
@@ -156,6 +159,7 @@ async function main() {
   const minBalance = BigInt(Math.round(Number(o["min-balance"] ?? "0.01") * 1e18));
   let next = h + 1;
   let size = batch;
+  let funded = true;
   while (next <= last) {
     const n = Math.min(size, last - next + 1);
     const parts: Uint8Array[] = [];
@@ -180,6 +184,7 @@ async function main() {
     const limit = (gas * 11n) / 10n > TX_GAS_CAP ? TX_GAS_CAP : (gas * 11n) / 10n;
     if (!dry && (await pub.getBalance({ address: from })) < minBalance) {
       console.log(`  stopping: balance below the ${formatEther(minBalance)} ETH reserve`);
+      funded = false;
       break;
     }
     if (dry) {
@@ -192,7 +197,7 @@ async function main() {
     // Explicit fees: base fee x2 plus a small tip, so a node's default tip suggestion (anvil answers
     // 1 gwei) cannot reserve or spend far more than the chain needs.
     const block = await pub.getBlock();
-    const tip = BigInt((o.tip as string) ?? "1000000"); // wei
+    const tip = BigInt((o.tip as string) ?? "100000"); // wei
     const maxFee = (block.baseFeePerGas ?? 0n) * 2n + tip;
     const hash = await wallet!.writeContract({
       address: store, abi: ABI, functionName: "submitHeaders", args: [raw], gas: limit,
@@ -207,6 +212,25 @@ async function main() {
   const [t2, h2] = await pub.readContract({ address: store, abi: ABI, functionName: "bestTip" });
   console.log(`store tip now ${h2} ${t2}`);
   file.close();
+  return funded;
+}
+
+async function main() {
+  const o = args();
+  if (!o.watch) return void (await round(o));
+  const every = Math.max(10, Number(o.watch === true ? 45 : o.watch)) * 1000;
+  const until = Date.now() + Number(o.hours ?? 2) * 3600_000;
+  console.log(`watching every ${every / 1000}s until ${new Date(until).toISOString()}`);
+  while (Date.now() < until) {
+    try {
+      if (!(await round(o))) return;
+    } catch (e) {
+      const x = e as { shortMessage?: string; message?: string };
+      console.error(`round failed, retrying: ${x?.shortMessage || x?.message || e}`);
+    }
+    await new Promise((r) => setTimeout(r, every));
+  }
+  console.log("watch time is over");
 }
 
 main().catch((e) => {

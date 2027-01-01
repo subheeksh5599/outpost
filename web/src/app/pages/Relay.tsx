@@ -1,7 +1,7 @@
 import { headerStoreAbi } from "../abi";
 import { publicClient } from "../chain";
 import { HEADER_STORE, MIN_DEPTH, NOID_BLOCK_SECONDS, addrUrl } from "../config";
-import { useNoidTip, useNow, usePoll, useStoreTip } from "../hooks";
+import { useNoidTip, useNow, usePoll, useSelling, useStoreTip } from "../hooks";
 import { short } from "../noid";
 import { Notice, Num, fmtDate, fmtDuration, useEntrance } from "../ui";
 
@@ -32,6 +32,7 @@ export function RelayPage() {
   const { data: tip, error } = useStoreTip();
   const { data: noid } = useNoidTip();
   const { data: stored } = useStored(tip?.height ?? null);
+  const selling = useSelling();
   const now = useNow();
   const ref = useEntrance();
   const behind = tip && noid ? Math.max(0, noid.tip_height - Number(tip.height)) : null;
@@ -56,8 +57,8 @@ export function RelayPage() {
           ))}
         </div>
         <div className="border-t border-line p-5 md:px-6">
-          {behind != null && behind > MIN_DEPTH ? (
-            <Notice tone="warn">Base has not been given the newest blocks. A NOID payment made now cannot be claimed until someone posts them.</Notice>
+          {selling && !selling.open ? (
+            <Notice tone="warn">Base has not been given the newest blocks, so reserving orders is paused until someone posts them. Opening and refunding orders still works.</Notice>
           ) : (
             <p className="text-[15px] leading-[1.55] text-soft">Base checks the proof of work on every block it is given. Anyone can post them, and nobody can post a false one.</p>
           )}

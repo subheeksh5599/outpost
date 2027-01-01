@@ -1,10 +1,11 @@
 import { Scene } from "./Scene";
 import { X_URL } from "./Header";
+import live from "../../../contracts/deployments/base-sepolia.json";
 
 const contracts = [
-  ["Order book", "0x58b022603D4D785b7125cF203fDcC0BF8A9a5209"],
-  ["Receipt verifier", "0x925536DFBECcE66bA1C1F98f054cC76877164Ac5"],
-  ["Header store", "0xDE3AF21d73Dd388Fe9D0A2E9C91b9b7b2e533403"],
+  ["Order book", live.orderBook],
+  ["Receipt verifier", live.receiptVerifier],
+  ["Header store", live.headerStore],
 ] as const;
 
 export function Closing() {

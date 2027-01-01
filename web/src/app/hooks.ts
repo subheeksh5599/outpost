@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { decodeEventLog, type Address, type Hash } from "viem";
 import { erc20Abi, headerStoreAbi, orderBookAbi } from "./abi";
 import { publicClient, useBalanceTick } from "./chain";
-import { DEPLOY_BLOCK, DEPLOYED, HEADER_STORE, LOG_LOOKBACK, LOG_RANGE, ORDER_BOOK, USDC } from "./config";
+import { DEPLOY_BLOCK, DEPLOYED, HEADER_STORE, LOG_LOOKBACK, LOG_RANGE, MAX_TIP_AGE, ORDER_BOOK, USDC } from "./config";
 import { fetchBlocks, fetchOverview } from "./noid";
 
 /* ---------------------------------------------------------------- generic poll */
@@ -166,6 +166,8 @@ export function useOrder(id: bigint | null) {
   return usePoll(
     DEPLOYED && id != null ? `order:${id}` : null,
     async () => {
+      const count = (await publicClient.readContract({ address: ORDER_BOOK!, abi: orderBookAbi, functionName: "orderCount" })) as bigint;
+      if (id! >= count) return { id: id!, status: 0 } as Order;
       const o = (await publicClient.readContract({ address: ORDER_BOOK!, abi: orderBookAbi, functionName: "getOrder", args: [id!] })) as unknown as Omit<Order, "id">;
       return { ...o, id: id!, status: Number(o.status), minDepth: Number(o.minDepth) } as Order;
     },
@@ -192,6 +194,15 @@ export function useStoreTip() {
     },
     10000,
   );
+}
+
+/** Whether Base has recent Parano1d blocks, which selling depends on. Null until the store is read. */
+export function useSelling() {
+  const { data: tip } = useStoreTip();
+  const now = useNow(5000);
+  if (!tip) return null;
+  const age = now - Number(tip.timestamp);
+  return { open: age <= MAX_TIP_AGE, age };
 }
 
 export function useNoidTip() {

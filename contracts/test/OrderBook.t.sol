@@ -24,6 +24,7 @@ contract OrderBookTest is Test {
     uint96 internal constant USDC_AMT = 250e6;
     uint64 internal constant NOID_AMT = 1_500_000_000; // 1,500 NOID
     uint64 internal constant TIP0 = 1000;
+    uint64 internal constant TIP0_TIME = 1_699_999_970; // mined 30 seconds before the tests start
     uint256 internal nonce;
 
     function setUp() public {
@@ -32,7 +33,7 @@ contract OrderBookTest is Test {
         store = new TestDoubleHeaderStore();
         verifier = new TestDoubleVerifier();
         book = new OrderBook(address(usdc), address(store), address(verifier));
-        store.put(TIP0, keccak256("block 1000"), 1_699_999_000);
+        store.put(TIP0, keccak256("block 1000"), TIP0_TIME);
         for (uint256 i = 0; i < 3; i++) {
             address a = [BUYER, SELLER, OTHER][i];
             usdc.mint(a, 1e15);
@@ -200,6 +201,40 @@ contract OrderBookTest is Test {
         assertEq(usdc.balanceOf(SELLER), before - 5e6);
     }
 
+    /// A store that is behind cannot tell an old payment from a new one, so nobody can reserve.
+    function test_revert_reserveWhileStoreIsBehind() public {
+        uint256 id = _create();
+        vm.warp(uint256(TIP0_TIME) + 10 minutes + 1);
+        vm.prank(SELLER);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.StoreBehind.selector, TIP0_TIME));
+        book.reserve(id, SNOID);
+        assertEq(_status(id), uint256(OrderBook.Status.Open));
+    }
+
+    function test_reserveAtTheTipAgeLimit() public {
+        uint256 id = _create();
+        vm.warp(uint256(TIP0_TIME) + 10 minutes);
+        _reserve(id);
+    }
+
+    /// Headers may run up to 120 seconds ahead of Base; that is not "behind".
+    function test_reserveWithTipAheadOfBase() public {
+        uint256 id = _create();
+        vm.warp(uint256(TIP0_TIME) - 100);
+        _reserve(id);
+    }
+
+    function test_reserveWorksAgainOnceHeadersCatchUp() public {
+        uint256 id = _create();
+        vm.warp(block.timestamp + 2 hours);
+        vm.prank(SELLER);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.StoreBehind.selector, TIP0_TIME));
+        book.reserve(id, SNOID);
+        store.put(TIP0 + 240, keccak256("block 1240"), uint64(block.timestamp));
+        _reserve(id);
+        assertEq(book.getOrder(id).reservedAtTip, TIP0 + 240);
+    }
+
     function test_depositIsTwoPercentWithOneUsdcFloor() public view {
         assertEq(book.depositFor(10e6), 1e6);
         assertEq(book.depositFor(50e6), 1e6);
@@ -250,7 +285,8 @@ contract OrderBookTest is Test {
         assertEq(o.seller, address(0));
         assertEq(o.deposit, 0);
         assertEq(usdc.balanceOf(address(book)), USDC_AMT);
-        // Reopened: another seller can reserve.
+        // Reopened: another seller can reserve once the store has a recent block again.
+        store.put(TIP0 + 120, keccak256("block 1120"), uint64(block.timestamp));
         vm.prank(OTHER);
         book.reserve(id, keccak256("other noid"));
         assertEq(book.getOrder(id).seller, OTHER);

@@ -41,6 +41,10 @@ export async function claimWithReceipt(id: bigint, receipt: `0x${string}`, onPro
   }
   onProgress({ pages: 0, cached: 0, phase: "counting" });
   const pages = await receiptPageCount(receipt);
+  if (pages === 0) {
+    onProgress({ pages: 0, cached: 0, phase: "failed" });
+    return false;
+  }
   let cached = 0;
   for (let k = 0; k < pages; k++) {
     onProgress({ pages, cached, phase: "caching" });

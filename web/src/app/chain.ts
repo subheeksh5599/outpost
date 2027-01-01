@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import {
+import { getAddress,
   BaseError,
   ContractFunctionRevertedError,
   UserRejectedRequestError,
@@ -39,12 +39,33 @@ export type WalletState = {
   chainId: number | null;
   connecting: boolean;
   error: string | null;
+  options: WalletOption[];
+  /** The wallet chooser is open: no wallet is installed, or there are several. */
+  choosing: boolean;
 };
 
 const DISCONNECTED_KEY = "outpost.disconnected";
-const provider = (): Eip1193 | null => ((window as unknown as { ethereum?: Eip1193 }).ethereum ?? null);
+const CHOICE_KEY = "outpost.wallet";
 
-let wallet: WalletState = { hasProvider: false, address: null, chainId: null, connecting: false, error: null };
+/** Wallet extensions announce themselves (EIP-6963), so two installed wallets do not fight over window.ethereum. */
+export type WalletOption = { id: string; name: string; icon: string; provider: Eip1193 };
+let options: WalletOption[] = [];
+let chosen: Eip1193 | null = null;
+window.addEventListener("eip6963:announceProvider", (e) => {
+  const d = (e as CustomEvent<{ info: { rdns: string; name: string; icon: string }; provider: Eip1193 }>).detail;
+  if (!d?.provider || options.some((o) => o.id === d.info.rdns)) return;
+  options = [...options, { id: d.info.rdns, name: d.info.name, icon: d.info.icon, provider: d.provider }];
+  setWallet({ options });
+});
+
+const provider = (): Eip1193 | null => {
+  if (chosen) return chosen;
+  const saved = localStorage.getItem(CHOICE_KEY);
+  const o = options.find((x) => x.id === saved) ?? (options.length === 1 ? options[0] : undefined);
+  return o?.provider ?? (window as unknown as { ethereum?: Eip1193 }).ethereum ?? null;
+};
+
+let wallet: WalletState = { hasProvider: false, address: null, chainId: null, connecting: false, error: null, options: [], choosing: false };
 const walletSubs = new Set<() => void>();
 function setWallet(p: Partial<WalletState>) {
   wallet = { ...wallet, ...p };
@@ -59,19 +80,24 @@ export const useWallet = () =>
     () => wallet,
   );
 export const getWallet = () => wallet;
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+/** Wallets differ in how they capitalise addresses; keep one form. */
+const normal = (a?: string): Address | null => (a && /^0x[0-9a-fA-F]{40}$/.test(a) ? getAddress(a.toLowerCase()) : null);
 
 const parseChain = (v: unknown) => (typeof v === "string" ? parseInt(v, 16) : typeof v === "number" ? v : null);
 
-let listening = false;
+let listening: Eip1193 | null = null;
 function listen(p: Eip1193) {
-  if (listening || !p.on) return;
-  listening = true;
+  if (listening === p || !p.on) return;
+  listening = p;
   p.on("accountsChanged", (a) => {
     const list = a as string[];
+    if (listening !== p) return;
     if (localStorage.getItem(DISCONNECTED_KEY)) return;
-    setWallet({ address: (list?.[0] as Address) ?? null });
+    setWallet({ address: normal(list?.[0]) });
   });
-  p.on("chainChanged", (c) => setWallet({ chainId: parseChain(c) }));
+  p.on("chainChanged", (c) => listening === p && setWallet({ chainId: parseChain(c) }));
 }
 
 /** Silent reconnect on load: no prompt, skipped after an explicit disconnect. */
@@ -85,7 +111,7 @@ export async function restoreWallet() {
     setWallet({ chainId: parseChain(c) });
     if (localStorage.getItem(DISCONNECTED_KEY)) return;
     const a = (await p.request({ method: "eth_accounts" })) as string[];
-    if (a?.[0]) setWallet({ address: a[0] as Address });
+    if (a?.[0]) setWallet({ address: normal(a[0]) });
   } catch {
     /* a locked wallet answers nothing until connect */
   }
@@ -113,18 +139,27 @@ export async function switchChain() {
   setWallet({ chainId: parseChain(c) });
 }
 
-export async function connectWallet() {
+export const closeChooser = () => setWallet({ choosing: false });
+
+/** Connects. With several wallets installed and none picked yet, or none at all, the chooser opens instead. */
+export async function connectWallet(pick?: unknown) {
+  const option = options.find((o) => o === pick);
+  if (option) {
+    chosen = option.provider;
+    localStorage.setItem(CHOICE_KEY, option.id);
+  }
   const p = provider();
-  if (!p) {
-    setWallet({ hasProvider: false, error: "No browser wallet found. Install one that injects window.ethereum." });
+  if (!p || (!chosen && options.length > 1)) {
+    setWallet({ hasProvider: !!p, choosing: true, error: null });
     return;
   }
+  setWallet({ choosing: false });
   listen(p);
   setWallet({ connecting: true, error: null });
   try {
     const a = (await p.request({ method: "eth_requestAccounts" })) as string[];
     localStorage.removeItem(DISCONNECTED_KEY);
-    setWallet({ address: (a?.[0] as Address) ?? null });
+    setWallet({ address: normal(a?.[0]) });
     const c = parseChain(await p.request({ method: "eth_chainId" }));
     setWallet({ chainId: c });
     if (c !== CHAIN_ID) await switchChain().catch((e) => setWallet({ error: shortMessage(e) }));
@@ -137,6 +172,8 @@ export async function connectWallet() {
 
 export function disconnectWallet() {
   localStorage.setItem(DISCONNECTED_KEY, "1");
+  localStorage.removeItem(CHOICE_KEY);
+  chosen = null;
   setWallet({ address: null, error: null });
 }
 
@@ -201,6 +238,18 @@ function fmtArg(v: unknown): string {
   return String(v);
 }
 
+const PLAIN: Record<string, string> = {
+  StoreBehind: "Base is behind on Parano1d blocks, so orders cannot be reserved right now.",
+  NotDeepEnough: "The payment is not deep enough on Base yet. Wait for more blocks.",
+  StalePayment: "This payment was made before the reservation.",
+  WrongSender: "This payment came from a different NOID address than the one you reserved with.",
+  ReceiptAlreadyUsed: "This payment has already been used for an order.",
+  TooEarly: "It is too early for this step.",
+  TooLate: "The order's deadline has passed.",
+  TransferFailed: "The USDC transfer failed. Check your balance.",
+  BadStatus: "The order has already moved on. Refresh to see where it stands.",
+};
+
 /** Turns a viem error into the contract's own words: error name and args, Error(string), or panic. */
 export function decodeRevert(e: unknown): { reason: string; rejected: boolean } {
   if (e instanceof BaseError) {
@@ -209,7 +258,7 @@ export function decodeRevert(e: unknown): { reason: string; rejected: boolean } 
     if (rev) {
       if (rev.data?.errorName) {
         const args = (rev.data.args ?? []).map(fmtArg).join(", ");
-        const name = rev.data.errorName === "Error" ? String(rev.data.args?.[0] ?? "") : `${rev.data.errorName}(${args})`;
+        const name = PLAIN[rev.data.errorName] ?? (rev.data.errorName === "Error" ? String(rev.data.args?.[0] ?? "") : `${rev.data.errorName}(${args})`);
         return { reason: name, rejected: false };
       }
       if (rev.reason) return { reason: rev.reason, rejected: false };
@@ -307,9 +356,14 @@ export async function runTx(call: Call): Promise<TransactionReceipt | null> {
 
 /** Approves exactly `amount` USDC for `spender` when the fresh allowance is short. */
 export async function approveUsdcIfNeeded(spender: Address, amount: bigint, label: string): Promise<boolean> {
-  const owner = await ensureSigner();
-  const allowance = (await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: "allowance", args: [owner, spender] })) as bigint;
-  if (allowance >= amount) return true;
+  try {
+    const owner = await ensureSigner();
+    if ((await readUsdcAllowance(owner, spender)) >= amount) return true;
+  } catch (e) {
+    // Without an entry here a failed read would leave the page waiting with nothing to explain it.
+    putTx({ id: ++txSeq, label, status: "refused", reason: decodeRevert(e).reason, at: Date.now() });
+    return false;
+  }
   const rc = await runTx({ label, address: USDC, abi: erc20Abi, functionName: "approve", args: [spender, amount] });
   return rc != null;
 }

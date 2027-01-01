@@ -56,6 +56,8 @@ export const ETH_FAUCET = "https://www.alchemy.com/faucets/base-sepolia";
 export const RESERVATION_SECONDS = 60 * 60;
 export const CHALLENGE_SECONDS = 15 * 60;
 export const MIN_DEPTH = 18;
+/** The order book refuses reservations when its newest Parano1d block is older than this. */
+export const MAX_TIP_AGE = 10 * 60;
 export const NOID_BLOCK_SECONDS = 30;
 
 export const txUrl = (hash: string) => `${BASESCAN}/tx/${hash}`;

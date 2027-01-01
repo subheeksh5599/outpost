@@ -4,12 +4,13 @@ import type { Address } from "viem";
 import { headerStoreAbi, orderBookAbi } from "../abi";
 import { approveUsdcIfNeeded, connectWallet, publicClient, runTx, useWallet, wouldSucceed } from "../chain";
 import { CHALLENGE_SECONDS, DEPLOYED, HEADER_STORE, NOID_BLOCK_SECONDS, ORDER_BOOK, RESERVATION_SECONDS } from "../config";
-import { bumpOrders, useEvents, useNow, useOrder, usePoll, useStoreTip, type ChainEvent, type Order } from "../hooks";
+import { bumpOrders, useEvents, useNow, useOrder, usePoll, useSelling, useStoreTip, type ChainEvent, type Order } from "../hooks";
 import { fmt6, hexToNoidAddress, parseNoidOwner, short } from "../noid";
 import { PaymentCheck } from "../PaymentCheck";
 import { claimWithReceipt, type ClaimProgress } from "../claim";
 import { Link } from "../router";
 import { ActionButton, AddrLink, Card, Copy, CountdownRing, Empty, Field, Notice, Row, StatusChip, Step, TxLink, fmtDate, fmtDuration, inputCls, useEntrance, type StepState } from "../ui";
+import { SellGuide } from "../SellGuide";
 import { confetti } from "../confetti";
 import { pricePerNoid } from "./Trade";
 
@@ -60,6 +61,8 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
   const dep = onchain.data ?? depositFor(o.usdcAmount);
   const now = useNow();
   const late = Number(o.deadline) <= now;
+  const selling = useSelling();
+  const paused = selling != null && !selling.open;
   const [phase, setPhase] = useState<"idle" | "approve" | "reserve" | "done" | "fail">("idle");
   const go = async () => {
     if (!me) return connectWallet();
@@ -82,6 +85,11 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
           <input className={`${inputCls} data text-[14px]`} placeholder="o1..." value={noid} onChange={(e) => setNoid(e.target.value)} data-testid="seller-noid" />
         </Field>
       </div>
+      {paused && (
+        <div className="mt-5" data-testid="paused">
+          <Notice tone="warn">Selling is paused. Base is {fmtDuration(selling.age)} behind on Parano1d blocks, so a payment made now could not be claimed in time. Do not send NOID.</Notice>
+        </div>
+      )}
       <ol className="mt-4 flex flex-col gap-1">
         <Step n={1} title={`Approve ${fmt6(dep)} USDC deposit`} state={phase === "approve" ? "now" : phase === "reserve" || phase === "done" ? "done" : "todo"}>
           The deposit goes to the buyer if you reserve and never claim.
@@ -90,10 +98,48 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
           Returned with the USDC when the order settles.
         </Step>
       </ol>
-      <ActionButton onClick={go} disabled={late || (!!me && (!parsed || !("hex" in parsed) || phase === "approve" || phase === "reserve"))} className="mt-5 w-full">
-        {late ? "The deadline has passed" : !me ? "Connect wallet" : !parsed || !("hex" in parsed) ? "Add your NOID address" : "Approve and reserve"}
+      <ActionButton onClick={go} disabled={late || paused || (!!me && (!parsed || !("hex" in parsed) || phase === "approve" || phase === "reserve"))} className="mt-5 w-full">
+        {late ? "The deadline has passed" : paused ? "Selling is paused" : !me ? "Connect wallet" : !parsed || !("hex" in parsed) ? "Add your NOID address" : "Approve and reserve"}
       </ActionButton>
     </Card>
+  );
+}
+
+/** Exactly what to send, and whether it is still safe to send it. */
+function PayDetails({ o, left }: { o: Order; left: number }) {
+  const selling = useSelling();
+  const need = o.minDepth * NOID_BLOCK_SECONDS + 10 * 60;
+  const to = hexToNoidAddress(o.noidRecipient) ?? o.noidRecipient;
+  const from = hexToNoidAddress(o.sellerNoid) ?? o.sellerNoid;
+  const stop =
+    left < need
+      ? "There is not enough time left to pay and claim safely. If you have not paid yet, do not send NOID."
+      : selling && !selling.open
+        ? "Base has stopped receiving Parano1d blocks. If you have not paid yet, do not send NOID until this message goes away."
+        : null;
+  return (
+    <div className="mt-5" data-testid="pay-details">
+      {stop && (
+        <div className="mb-4">
+          <Notice tone="bad">{stop}</Notice>
+        </div>
+      )}
+      <dl className="grid gap-3 rounded-[12px] bg-bg p-4">
+        {[
+          ["Send at least", `${fmt6(o.noidAmount, 6)} NOID`, fmt6(o.noidAmount, 6).replace(/,/g, "")],
+          ["To the buyer", to, to],
+          ["Only from your address", from, from],
+        ].map(([k, v, copy]) => (
+          <div key={k}>
+            <dt className="text-[14px] text-muted">{k}</dt>
+            <dd className="num mt-0.5 break-all text-[15px] leading-[1.45]">
+              <Copy text={copy} show={v} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-[13px] text-muted">Click a value to copy it. NOID payments cannot be undone.</p>
+    </div>
   );
 }
 
@@ -113,28 +159,29 @@ function ClaimPanel({ o, now }: { o: Order; now: number }) {
     <Card tone="bg-sky">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[18px] font-medium tracking-[-0.02em]">Claim with your receipt</h2>
+          <h2 className="text-[18px] font-medium tracking-[-0.02em]">Pay, then claim</h2>
           <p className="mt-2 text-[15px] leading-[1.5] text-soft">
-            Pay {fmt6(o.noidAmount, 6)} NOID to <NoidOwner hex={o.noidRecipient} /> from <NoidOwner hex={o.sellerNoid} />, wait {o.minDepth} blocks, then claim.
+            Send the payment, wait {o.minDepth} blocks, then claim with its transaction ID.
           </p>
         </div>
         <CountdownRing start={until - RESERVATION_SECONDS} end={until} now={now} />
       </div>
-      <div className="mt-5">
+      <PayDetails o={o} left={until - now} />
+      <div className="mt-6 border-t border-line pt-5">
         <PaymentCheck order={o} tip={tip} onReady={(hex, ok) => setReady({ hex, ok })} />
       </div>
       <ol className="mt-5 flex flex-col gap-1">
-        <Step n={1} title="Cache the receipt's page hashes" state={cacheState}>
-          {prog && prog.pages > 0 ? `${prog.cached} of ${prog.pages} page${prog.pages === 1 ? "" : "s"} cached.` : "One transaction per page not yet cached. Anyone may send these; they keep the claim under Base's gas cap."}
+        <Step n={1} title="Prepare the receipt" state={cacheState}>
+          {prog && prog.pages > 0 ? `${prog.cached} of ${prog.pages} done.` : "The check is too big for one transaction, so part of it goes first."}
         </Step>
         <Step n={2} title="Claim" state={claimState}>
-          The order book verifies the receipt against its stored headers and marks the order claimed.
+          Base checks the payment and marks the order as claimed.
         </Step>
       </ol>
       <ActionButton onClick={claim} disabled={!ready.hex} className="mt-5 w-full">
-        {ready.hex && !ready.ok ? "Claim anyway (checks not all passing)" : "Claim USDC"}
+        {ready.hex && !ready.ok ? "Try to claim anyway" : "Claim USDC"}
       </ActionButton>
-      {ready.hex && !ready.ok && <p className="mt-2 text-[13px] text-muted">The order book runs every check itself; a claim that would fail is stopped before your wallet is asked to sign.</p>}
+      {ready.hex && !ready.ok && <p className="mt-2 text-[13px] text-muted">Some checks have not passed yet. If the contract would refuse, nothing is sent.</p>}
     </Card>
   );
 }
@@ -151,7 +198,6 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
   const opens = Number(o.claimedAt) + CHALLENGE_SECONDS;
   const settle = useEligible("settle", o, me ?? o.seller);
   const challenge = useEligible("challenge", o, me ?? o.buyer);
-  const { data: tip } = useStoreTip();
   const claimState = usePoll(
     HEADER_STORE ? `claimstate:${o.id}:${o.claimHeight}` : null,
     async () => {
@@ -173,9 +219,9 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
     <Card tone="bg-mint">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[18px] font-medium tracking-[-0.02em]">Challenge window</h2>
+          <h2 className="text-[18px] font-medium tracking-[-0.02em]">Final check</h2>
           <p className="mt-2 text-[15px] leading-[1.5] text-soft">
-            Anyone can settle once {CHALLENGE_SECONDS / 60} minutes pass and block {o.claimHeight.toLocaleString("en-US")} is still on the store's best chain.
+            The contract waits {CHALLENGE_SECONDS / 60} minutes in case the payment's block gets replaced. After that, anyone can press Settle.
           </p>
         </div>
         <CountdownRing start={Number(o.claimedAt)} end={opens} now={now} />
@@ -184,12 +230,12 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
         {claimState.data && (
           <>
             <Notice tone={ZERO.test(claimState.data.id) ? "bad" : "good"}>
-              {ZERO.test(claimState.data.id) ? `Block ${o.claimHeight} is not on the store's best chain now.` : `Block ${o.claimHeight} is on the store's best chain.`}
+              {ZERO.test(claimState.data.id) ? `Block ${o.claimHeight.toLocaleString("en-US")} is no longer on the main chain.` : `Block ${o.claimHeight.toLocaleString("en-US")} is on the main chain.`}
             </Notice>
             <Notice tone={claimState.data.fin ? "good" : "warn"}>
               {claimState.data.fin
-                ? `Deep enough: store tip ${tip ? tip.height.toLocaleString("en-US") : ""} is ${o.minDepth}+ blocks above it.`
-                : `Not ${o.minDepth} blocks deep on the store yet${tip ? `: tip ${tip.height.toLocaleString("en-US")}` : ""}.`}
+                ? `It is at least ${o.minDepth} blocks deep.`
+                : `It is not ${o.minDepth} blocks deep on Base yet.`}
             </Notice>
           </>
         )}
@@ -205,7 +251,7 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
             bumpOrders();
           }}
         >
-          Challenge: the claimed block left the best chain
+          Reopen the order: the payment's block was replaced
         </ActionButton>
       )}
     </Card>
@@ -329,7 +375,7 @@ export function OrderPage({ id }: { id: bigint }) {
                 <Row k="Seller pays from">
                   <NoidOwner hex={o.sellerNoid} />
                 </Row>
-                <Row k="Store tip at reservation">{o.reservedAtTip.toLocaleString("en-US")}</Row>
+                <Row k="Base's newest block then">{o.reservedAtTip.toLocaleString("en-US")}</Row>
                 <Row k="Reserved until">{fmtDate(Number(o.reservedUntil))}</Row>
               </>
             )}
@@ -347,6 +393,7 @@ export function OrderPage({ id }: { id: bigint }) {
 
         <div className="grid min-w-0 grid-cols-1 gap-5 xl:sticky xl:top-[88px]">
           {o.status === 1 && !meBuyer && <ReservePanel o={o} me={w.address} />}
+          {o.status === 1 && !meBuyer && <SellGuide />}
           {o.status === 1 && meBuyer && (
             <Card tone="bg-butter">
               <h2 className="text-[18px] font-medium tracking-[-0.02em]">Waiting for a seller</h2>
@@ -366,7 +413,6 @@ export function OrderPage({ id }: { id: bigint }) {
               {dl <= now && refund.data && !refund.data.ok && <p className="mt-2 text-[13px] font-normal text-[#a8324a]">{refund.data.reason}</p>}
             </Card>
           )}
-          {o.status === 1 && meBuyer && <ReservePanel o={o} me={w.address} />}
           {o.status === 2 && meSeller && <ClaimPanel o={o} now={now} />}
           {o.status === 2 && !meSeller && (
             <Card tone="bg-butter">

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { VERIFY_CALL } from "./verifyCall";
+import sample from "../../../contracts/deployments/sample.json";
 
 const RPCS = ["https://base-sepolia-rpc.publicnode.com", "https://sepolia.base.org"];
-const VERIFIER = "0x925536DFBECcE66bA1C1F98f054cC76877164Ac5";
 
 export type LiveCheck =
   | { state: "asking" }
@@ -13,7 +12,7 @@ async function ask(rpc: string) {
   const r = await fetch(rpc, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: VERIFIER, data: VERIFY_CALL }, "latest"] }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: sample.verifier, data: sample.call }, "latest"] }),
   });
   const j = (await r.json()) as { result?: string };
   if (!j.result || j.result.length < 66) throw new Error("no result");

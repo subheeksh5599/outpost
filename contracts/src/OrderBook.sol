@@ -47,6 +47,10 @@ contract OrderBook {
     uint16 public constant MIN_DEPTH = 18; // Parano1d CONSENSUS_FINALITY_DEPTH
     uint64 public constant RESERVATION_WINDOW = 60 minutes;
     uint64 public constant CHALLENGE_WINDOW = 15 minutes;
+    /// @notice Oldest store tip a reservation accepts, by Parano1d block time. While the store is
+    ///         further behind, a payment made before the reservation would sit above the tip and
+    ///         look new, and a seller could pay without being able to claim in time.
+    uint64 public constant MAX_TIP_AGE = 10 minutes;
     uint256 public constant DEPOSIT_BPS = 200; // 2%
     uint256 public constant MIN_DEPOSIT = 1e6; // 1 USDC (6 decimals)
 
@@ -90,6 +94,7 @@ contract OrderBook {
     error ReceiptAlreadyUsed();
     error NotDeepEnough();
     error Underpaid(uint256 paid, uint256 wanted);
+    error StoreBehind(uint64 tipTimestamp);
     error StillCanonical();
     error NoLongerCanonical();
     error TransferFailed();
@@ -164,13 +169,15 @@ contract OrderBook {
 
     /// @notice Reserves an Open order for the caller, who will pay from `sellerNoid`. Pulls the
     ///         deposit. Only payments in blocks above the current best tip count for this
-    ///         reservation.
+    ///         reservation, and the tip must be recent (MAX_TIP_AGE).
     function reserve(uint256 id, bytes32 sellerNoid) external nonReentrant {
         Order storage o = _order(id);
         if (o.status != Status.Open) revert BadStatus(o.status);
         if (block.timestamp >= o.deadline) revert TooLate();
         if (sellerNoid == bytes32(0)) revert BadParams();
-        (, uint64 tip) = headerStore.bestTip();
+        (bytes32 tipId, uint64 tip) = headerStore.bestTip();
+        uint64 tipTime = headerStore.getHeader(tipId).timestamp;
+        if (uint256(tipTime) + MAX_TIP_AGE < block.timestamp) revert StoreBehind(tipTime);
         uint96 dep = depositFor(o.usdcAmount);
         uint64 until = uint64(block.timestamp) + RESERVATION_WINDOW;
         o.status = Status.Reserved;

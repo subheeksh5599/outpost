@@ -24,7 +24,7 @@ export function MinePage() {
         <div className="flex flex-col items-start justify-center p-6 sm:p-10">
           <h2 className="text-[26px] font-medium tracking-[-0.035em]">See your orders</h2>
           <p className="mt-2 max-w-[40ch] text-[16px] leading-[1.55] text-soft">Connect the wallet you trade with. Orders you opened and orders you are filling both show up here.</p>
-          <ActionButton onClick={connectWallet} className="mt-6">
+          <ActionButton onClick={() => connectWallet()} className="mt-6">
             Connect wallet
           </ActionButton>
         </div>

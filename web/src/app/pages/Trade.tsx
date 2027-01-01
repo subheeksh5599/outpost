@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { PriceChart } from "../PriceChart";
 import { Ticket } from "../Ticket";
 import { useWallet } from "../chain";
-import { useNoidTip, useNow, useOrders, useStoreTip, type Order } from "../hooks";
+import { useNoidTip, useNow, useOrders, useSelling, useStoreTip, type Order } from "../hooks";
 import { fmt6 } from "../noid";
 import { Link } from "../router";
-import { Num, StatusChip, fmtDuration, useEntrance } from "../ui";
+import { StatusChip, fmtDuration, useEntrance } from "../ui";
 
 export function pricePerNoid(o: { usdcAmount: bigint; noidAmount: bigint }) {
   if (o.noidAmount === 0n) return null;
@@ -83,6 +83,7 @@ export function TradePage() {
   const { data, error } = useOrders();
   const { data: tip } = useStoreTip();
   const { data: noid } = useNoidTip();
+  const selling = useSelling();
   const now = useNow();
   const [f, setF] = useState(0);
   const ref = useEntrance();
@@ -123,20 +124,14 @@ export function TradePage() {
               {data ? `${fmt6(waiting)} USDC` : <Wait />}
             </Stat>
             <Stat
-              k="Base is behind by"
+              k="Selling"
               note={
                 <Link to="/app/relay" className="text-accent hover:underline">
-                  See block sync
+                  {behind == null ? "See block sync" : `Base is ${behind.toLocaleString("en-US")} ${behind === 1 ? "block" : "blocks"} behind`}
                 </Link>
               }
             >
-              {behind != null ? (
-                <>
-                  <Num value={behind} /> {behind === 1 ? "block" : "blocks"}
-                </>
-              ) : (
-                <Wait />
-              )}
+              {selling ? selling.open ? "Open" : "Paused" : <Wait />}
             </Stat>
           </div>
         </section>

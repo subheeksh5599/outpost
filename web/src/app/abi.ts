@@ -38,6 +38,7 @@ export const orderBookAbi = parseAbi([
   "error ReceiptAlreadyUsed()",
   "error NotDeepEnough()",
   "error Underpaid(uint256 paid, uint256 needed)",
+  "error StoreBehind(uint64 tipTimestamp)",
   "error StillCanonical()",
   "error NoLongerCanonical()",
   "error TransferFailed()",

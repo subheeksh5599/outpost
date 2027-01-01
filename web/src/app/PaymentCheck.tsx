@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import sample from "../../../contracts/deployments/sample.json";
 import { headerStoreAbi, receiptVerifierAbi } from "./abi";
 import { decodeRevert, publicClient } from "./chain";
 import { HEADER_STORE, NOID_BLOCK_SECONDS, RECEIPT_VERIFIER } from "./config";
@@ -19,7 +20,7 @@ import { Check as Tick, DotsThree, Info, X } from "@phosphor-icons/react";
 import { ActionButton, Field, Notice, fmtDuration, inputCls } from "./ui";
 
 /** A real mainnet payment whose block is stored on Base. */
-const SAMPLE = "ca1720ce05d56ed198971b5b73a28ef33e6ec3f7eac89e2871effdaaaa467ee5";
+const SAMPLE = sample.txid;
 
 export type Check = { label: string; state: "pass" | "fail" | "wait" | "info"; detail?: string };
 
@@ -186,7 +187,7 @@ export function PaymentCheck({
       checks.push({
         label: "Paid after the reservation",
         state: BigInt(view.height) > order.reservedAtTip ? "pass" : "fail",
-        detail: `Block ${view.height.toLocaleString("en-US")}, store tip at reservation ${order.reservedAtTip.toLocaleString("en-US")}`,
+        detail: `Block ${view.height.toLocaleString("en-US")}, Base was at ${order.reservedAtTip.toLocaleString("en-US")}`,
       });
     }
     if (height != null) {
@@ -195,11 +196,11 @@ export function PaymentCheck({
         const zero = !data.canonicalId || /^0x0+$/.test(data.canonicalId);
         const match = !zero && r && data.canonicalId!.slice(2).toLowerCase() === r.block_hash.toLowerCase();
         checks.push({
-          label: "Header stored on Base",
+          label: "Base has this block",
           state: zero ? "wait" : "pass",
           detail: zero
-            ? `Block ${height.toLocaleString("en-US")} is not on the store's best chain yet${tip ? ` (store tip ${tip.height.toLocaleString("en-US")})` : ""}.`
-            : `Stored id ${short(data.canonicalId!, 10, 6)}${match ? ", same as the explorer's block hash" : ""}`,
+            ? `Block ${height.toLocaleString("en-US")} has not reached Base yet${tip ? `, which is at ${tip.height.toLocaleString("en-US")}` : ""}.`
+            : `ID ${short(data.canonicalId!, 10, 6)}${match ? ", same as the explorer's block hash" : ""}`,
         });
         const depth = order ? order.minDepth : 18;
         if (tip) {
@@ -210,8 +211,8 @@ export function PaymentCheck({
             label: `Deep enough (${depth} blocks)`,
             state: deep ? "pass" : "wait",
             detail: deep
-              ? `Store tip ${tip.height.toLocaleString("en-US")} ≥ ${need.toLocaleString("en-US")}`
-              : `Store tip ${tip.height.toLocaleString("en-US")}, needs ${need.toLocaleString("en-US")}: ${left} more block${left === 1 ? "" : "s"}, about ${fmtDuration(left * NOID_BLOCK_SECONDS)} once relayed`,
+              ? `Base is at block ${tip.height.toLocaleString("en-US")}`
+              : `${left} more block${left === 1 ? "" : "s"} needed on Base, about ${fmtDuration(left * NOID_BLOCK_SECONDS)}`,
           });
         }
       }
@@ -219,8 +220,8 @@ export function PaymentCheck({
     if (data.verify) {
       checks.push(
         data.verify.ok
-          ? { label: "Receipt verifier accepts it", state: "pass", detail: `verify() returned ${data.verify.outputs} outputs at height ${data.verify.height.toString()}` }
-          : { label: "Receipt verifier refuses it", state: "fail", detail: data.verify.reason },
+          ? { label: "The contract accepts the receipt", state: "pass", detail: `Checked live, block ${Number(data.verify.height).toLocaleString("en-US")}` }
+          : { label: "The contract refuses the receipt", state: "fail", detail: data.verify.reason },
       );
     }
     allPass = checks.length > 0 && checks.every((c) => c.state === "pass" || c.state === "info");
