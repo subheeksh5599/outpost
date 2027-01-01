@@ -42,9 +42,14 @@ export function Header() {
             </a>
           ))}
         </nav>
-        <Magnetic href={X_URL} className="btn btn-primary h-11 px-5 text-[15px]">
-          Follow the build
-        </Magnetic>
+        <div className="flex items-center gap-2">
+          <Magnetic href={X_URL} className="btn btn-soft hidden h-11 px-5 text-[15px] sm:inline-flex">
+            Follow the build
+          </Magnetic>
+          <Magnetic href="/app" className="btn btn-primary h-11 px-5 text-[15px]">
+            Open the app
+          </Magnetic>
+        </div>
       </div>
     </header>
   );

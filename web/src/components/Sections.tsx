@@ -132,11 +132,11 @@ export function Closer() {
             Built in the open. Follow each piece as it lands, from the first hash matched on Base to the first settled order.
           </p>
           <div className="relative mt-10 flex flex-wrap gap-3">
-            <Magnetic href={X_URL} className="btn btn-soft">
-              Follow the build <Arrow />
+            <Magnetic href="/app" className="btn btn-soft">
+              Open the app <Arrow />
             </Magnetic>
-            <Magnetic href="#mechanism" className="btn bg-white/15 text-white ring-1 ring-white/40 hover:bg-white/25">
-              Replay the mechanism
+            <Magnetic href={X_URL} className="btn bg-white/15 text-white ring-1 ring-white/40 hover:bg-white/25">
+              Follow the build
             </Magnetic>
           </div>
         </div>
