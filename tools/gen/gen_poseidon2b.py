@@ -66,77 +66,117 @@ def main():
         for e in row:
             assert 0 < e < 8
 
+    # Full MDS, tower entries [[5,7,1,3],[4,6,1,1],[1,3,5,7],[1,1,4,6]]: with 5 = 1+4, 7 = 1+2+4,
+    # 3 = 1+2, 6 = 2+4 each row is a sum of lanes, C4*(a+b), C4*(c+d), C2*b and C2*d, so the layer
+    # costs four constant multiplications instead of sixteen.
+    assert p.full_tower == [[5, 7, 1, 3], [4, 6, 1, 1], [1, 3, 5, 7], [1, 1, 4, 6]]
+
+    def full_mds_model(st):
+        a, b, c, d = st
+        mul = f.mul
+        u, w = mul(a ^ b, C4), mul(c ^ d, C4)
+        pp, q = mul(b, C2), mul(d, C2)
+        s_ = a ^ b ^ c ^ d
+        return [s_ ^ u ^ pp ^ q, u ^ pp ^ c ^ d, s_ ^ pp ^ q ^ w, a ^ b ^ w ^ q]
+
+    import random
+    rnd = random.Random(7)
+    for _ in range(64):
+        st = [rnd.getrandbits(128) for _ in range(4)]
+        assert full_mds_model(st) == p._mds(st, p.full)
+        pst = list(st)
+        t = pst[0] ^ pst[1] ^ pst[2] ^ pst[3]
+        assert [t ^ f.mul(pst[i], PD[i]) for i in range(4)] == p._mds(st, p.partial)
+
     def full_mds_lines(ind):
         sp = " " * ind
-        out = [f"{sp}let n0 := 0 let n1 := 0 let n2 := 0 let n3 := 0"]
-        for j in range(4):
-            out.append(f"{sp}{{")
-            out.append(f"{sp}    let d := gmul(s{j}, {h(C2)})")
-            out.append(f"{sp}    let q := gmul(s{j}, {h(C4)})")
-            for i in range(4):
-                e = p.full_tower[i][j]
-                terms = [t for bit, t in ((1, f"s{j}"), (2, "d"), (4, "q")) if e & bit]
-                expr = terms[0]
-                for t in terms[1:]:
-                    expr = f"xor({expr}, {t})"
-                out.append(f"{sp}    n{i} := xor(n{i}, {expr})")
-            out.append(f"{sp}}}")
-        out.append(f"{sp}s0 := n0 s1 := n1 s2 := n2 s3 := n3")
-        return out
+        return [
+            f"{sp}{{",
+            f"{sp}    let ab := xor(s0, s1)",
+            f"{sp}    let cd := xor(s2, s3)",
+            f"{sp}    let u := mulC4(ab)",
+            f"{sp}    let w := mulC4(cd)",
+            f"{sp}    let q := mulC2(s3)",
+            f"{sp}    let pq := xor(mulC2(s1), q)",
+            f"{sp}    let up := xor(u, xor(pq, q))",
+            f"{sp}    s1 := xor(up, cd)",
+            f"{sp}    s0 := xor(xor(ab, cd), xor(u, pq))",
+            f"{sp}    s2 := xor(xor(ab, cd), xor(pq, w))",
+            f"{sp}    s3 := xor(ab, xor(w, q))",
+            f"{sp}}}",
+        ]
 
     body = []
     ind = 12
     sp = " " * ind
     body.append(f"{sp}// initial full MDS")
-    body.append(f"{sp}{{")
-    body += full_mds_lines(ind + 4)
-    body.append(f"{sp}}}")
+    body += full_mds_lines(ind)
     for r in range(m.N_ROUNDS):
         full = r < m.F_ROUNDS // 2 or r >= m.F_ROUNDS // 2 + m.P_ROUNDS
         body.append(f"{sp}// round {r} ({'full' if full else 'partial'})")
-        body.append(f"{sp}{{")
         if full:
             for i in range(4):
-                body.append(f"{sp}    s{i} := sbox(xor(s{i}, {h(p.rc[i][r])}))")
-            body += full_mds_lines(ind + 4)
+                rc = p.rc[i][r]
+                arg = f"xor(s{i}, {h(rc)})" if rc else f"s{i}"
+                body.append(f"{sp}s{i} := sbox({arg})")
+            body += full_mds_lines(ind)
         else:
-            body.append(f"{sp}    s0 := sbox(xor(s0, {h(p.rc[0][r])}))")
+            rc = p.rc[0][r]
+            arg = f"xor(s0, {h(rc)})" if rc else "s0"
+            body.append(f"{sp}s0 := sbox({arg})")
+            body.append(f"{sp}{{")
             body.append(f"{sp}    let t := xor(xor(s0, s1), xor(s2, s3))")
             body.append(
-                f"{sp}    s0 := xor(t, gmul(s0, {h(PD[0])})) s1 := xor(t, gmul(s1, {h(PD[1])})) "
-                f"s2 := xor(t, gmul(s2, {h(PD[2])})) s3 := xor(t, gmul(s3, {h(PD[3])}))"
+                f"{sp}    s0 := xor(t, mulP0(s0)) s1 := xor(t, mulP1(s1)) "
+                f"s2 := xor(t, mulP2(s2)) s3 := xor(t, mulP3(s3))"
             )
-        body.append(f"{sp}}}")
+            body.append(f"{sp}}}")
 
-    pairs = [(i, j) for i in range(5) for j in range(5)]
-    gm = ["            function gmul(za, zb) -> zr {"]
-    for i in range(5):
-        gm.append("                {")
-        gm.append(f"                    let zai := and(za, {h(M[i], 64)})")
-        for j in range(5):
-            gm.append(
-                f"                    zr := xor(zr, and(mul(zai, and(zb, {h(M[j], 64)})), {h(M[(i + j) % 5], 64)}))"
-            )
-        gm.append("                }")
-    gm.append("                zr := reduce(zr)")
+    MASK = h((1 << 128) - 1)
+    RED = [
+        "                let zh := shr(128, zr)",
+        f"                zr := xor(and(zr, {MASK}), xor(xor(zh, shl(1, zh)), xor(shl(2, zh), shl(7, zh))))",
+        "                zh := shr(128, zr)",
+        f"                zr := xor(and(zr, {MASK}), xor(xor(zh, shl(1, zh)), xor(shl(2, zh), shl(7, zh))))",
+    ]
+
+    def product_lines(bparts):
+        # bparts[j]: Yul expression for b restricted to bit positions = j (mod 5).
+        out = [f"                let za{i} := and(zx, {h(M[i], 64)})" for i in range(5)]
+        for k in range(5):
+            terms = [f"mul(za{i}, {bparts[(k - i) % 5]})" for i in range(5)]
+            expr = f"xor(xor({terms[0]}, {terms[1]}), xor(xor({terms[2]}, {terms[3]}), {terms[4]}))"
+            lhs = f"and({expr}, {h(M[k], 64)})"
+            out.append(f"                zr := {lhs}" if k == 0 else f"                zr := or(zr, {lhs})")
+        return out
+
+    # Carry-less product by the masked-MUL method: the operands are split by bit position mod 5;
+    # an integer product of two parts carries column sums of at most 26 terms, which fit in the
+    # 4 free bits between two positions of one residue class, so masking recovers the GF(2) bits.
+    gm = ["            function gmul(zx, zy) -> zr {"]
+    gm += [f"                let zb{j} := and(zy, {h(M[j], 64)})" for j in range(5)]
+    gm += product_lines([f"zb{j}" for j in range(5)])
+    gm += RED
     gm.append("            }")
 
-    sq = ["            function gsq(za) -> zr {", "                zr := za"]
+    def const_fn(name, c):
+        lines = [f"            function {name}(zx) -> zr {{"]
+        lines += product_lines([h(c & M[j], 64) if c & M[j] else "0" for j in range(5)])
+        lines += RED
+        lines.append("            }")
+        return "\n".join(lines)
+
+    sq = ["            function gsq(zx) -> zr {", "                zr := zx"]
     for shift, mask in spread_masks():
         sq.append(f"                zr := and(or(zr, shl({shift}, zr)), {h(mask, 64)})")
-    sq.append("                zr := reduce(zr)")
+    sq += RED
     sq.append("            }")
 
+    consts_fns = "\n".join(
+        [const_fn("mulC2", C2), const_fn("mulC4", C4)] + [const_fn(f"mulP{i}", PD[i]) for i in range(4)]
+    )
     helpers = "\n".join(
         [
-            "            function reduce(zx) -> zr {",
-            "                let zh := shr(128, zx)",
-            f"                let zl := and(zx, {h((1 << 128) - 1)})",
-            "                let zt := xor(xor(zh, shl(1, zh)), xor(shl(2, zh), shl(7, zh)))",
-            f"                zl := xor(zl, and(zt, {h((1 << 128) - 1)}))",
-            "                let zh2 := shr(128, zt)",
-            "                zr := xor(zl, xor(xor(zh2, shl(1, zh2)), xor(shl(2, zh2), shl(7, zh2))))",
-            "            }",
             "\n".join(gm),
             "\n".join(sq),
             "            function sbox(zx) -> zr {",
@@ -146,6 +186,10 @@ def main():
         ]
     )
     CIV0, CIV1 = (h(f.to_flat(x)) for x in m.capacity_iv(b"COMPRESS"))
+    POW0, POW1 = (h(f.to_flat(x)) for x in m.capacity_iv(b"POWHDR__"))
+    BH0, BH1 = (h(f.to_flat(x)) for x in m.capacity_iv(b"BLOCKHDR"))
+    # finalize() on an empty buffer absorbs one padding block: byte 0 = 0x80, byte 31 = 0x01.
+    PAD0, PAD1 = h(f.to_flat(0x80)), h(f.to_flat(1 << 120))
     consts = f"            let C2 := {h(C2)}\n            let C4 := {h(C4)}"
 
     sol = f"""// SPDX-License-Identifier: MIT
@@ -169,6 +213,7 @@ library Poseidon2b {{
     {{
         assembly ("memory-safe") {{
 {helpers}
+{consts_fns}
             s0 := a0
             s1 := a1
             s2 := a2
@@ -212,6 +257,34 @@ library Poseidon2b {{
             (s0, s1, s2, s3) = permuteFlat(s0 ^ toFlat(towerFields[i]), s1 ^ toFlat(towerFields[i + 1]), s2, s3);
         }}
         return digest(s0, s1);
+    }}
+
+    /// @notice Both header digests from the 16 tower-basis header fields of pow.rs's schedule:
+    ///         the PoW digest (POWHDR__, finalize_no_pad) and the block id (BLOCKHDR, padded
+    ///         finalize, so one more block 0x80..01 is absorbed). hash_block_header absorbs the
+    ///         same 16 fields in the same order, so the fields are converted to the flat basis once.
+    function headerDigests(uint256[16] memory tower) internal pure returns (bytes32 id, bytes32 pow) {{
+        uint256[16] memory fl;
+        for (uint256 i = 0; i < 16; i++) {{
+            fl[i] = toFlat(tower[i]);
+        }}
+        uint256 s0;
+        uint256 s1;
+        uint256 s2 = {POW0};
+        uint256 s3 = {POW1};
+        for (uint256 i = 0; i < 16; i += 2) {{
+            (s0, s1, s2, s3) = permuteFlat(s0 ^ fl[i], s1 ^ fl[i + 1], s2, s3);
+        }}
+        pow = digest(s0, s1);
+        s0 = 0;
+        s1 = 0;
+        s2 = {BH0};
+        s3 = {BH1};
+        for (uint256 i = 0; i < 16; i += 2) {{
+            (s0, s1, s2, s3) = permuteFlat(s0 ^ fl[i], s1 ^ fl[i + 1], s2, s3);
+        }}
+        (s0, s1,,) = permuteFlat(s0 ^ {PAD0}, s1 ^ {PAD1}, s2, s3);
+        id = digest(s0, s1);
     }}
 
     /// @notice A Rust 32-byte digest as its two tower-basis u128 lanes (little-endian halves).

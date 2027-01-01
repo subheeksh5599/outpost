@@ -76,6 +76,8 @@ contract Poseidon2bTest is Test {
         (uint256 a, uint256 b,,) = Poseidon2b.permuteFlat(1, 2, 3, 4);
         uint256 used = g - gasleft();
         emit log_named_uint("gas per permutation (flat)", used);
+        // Regression guard: measured at about 373k with constantOptimizer = false (foundry.toml).
+        assertLt(used, 450_000, "permutation gas");
         assertTrue(a != 0 || b != 0);
     }
 

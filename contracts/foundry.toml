@@ -11,3 +11,7 @@ fs_permissions = [{ access = "read", path = "./test/vectors" }]
 
 [fuzz]
 runs = 256
+
+[profile.default.optimizer_details]
+constantOptimizer = false
+yul = true
