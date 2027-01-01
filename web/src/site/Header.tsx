@@ -8,7 +8,7 @@ const links = [
   ["Questions", "#questions"],
 ] as const;
 
-export const X_URL = "https://x.com/subheeksh";
+export const X_URL = "https://x.com/OutPost_NOID";
 
 export function Header({ dark }: { dark: boolean }) {
   const [open, setOpen] = useState(false);
