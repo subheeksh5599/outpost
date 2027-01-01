@@ -51,7 +51,7 @@ export function Hero() {
                 <span className="inline-block overflow-hidden pb-[0.1em] align-bottom">
                   <span
                     className={`hw mr-[0.2em] inline-block cursor-default ${
-                      kind === "grad" ? "bg-gradient-to-r from-[#5b3df5] via-[#b04ae0] to-[#ff6fae] bg-clip-text text-transparent" : ""
+                      kind === "grad" ? "text-accent" : ""
                     }`}
                   >
                     {w}
