@@ -130,7 +130,7 @@ export function Chain() {
           })}
           {!blocks.length && <li className="col-span-full text-[15px] text-muted">{error ? "Chain data unavailable right now." : "Loading the latest blocks."}</li>}
         </ol>
-        <p className="mt-6 text-[14px] text-muted">Read from a public Parano1d explorer API. The header store on Base is in development and not deployed yet.</p>
+        <p className="mt-6 text-[14px] text-muted">Read from a public Parano1d explorer API. The header store on Base Sepolia holds its own checked copy, posted by a relayer.</p>
       </div>
     </section>
   );

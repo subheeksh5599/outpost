@@ -80,11 +80,11 @@ export function Quantum() {
 const status = [
   ["Design and threat model", "Written", true],
   ["Poseidon2b permutation in Solidity", "Matches Parano1d's Rust code", true],
-  ["Header store contract", "In development", false],
-  ["Receipt verifier contract", "In development", false],
-  ["Order book contract and app", "In development", false],
-  ["Base Sepolia deployment", "Not deployed yet", false],
-  ["Settlement with a real NOID payment", "Not run yet", false],
+  ["Header store contract", "Live on Base Sepolia", true],
+  ["Receipt verifier contract", "Live, real payment verified", true],
+  ["Order book contract and app", "Live on Base Sepolia", true],
+  ["Source code verified", "Exact match", true],
+  ["Settlement with a fresh NOID payment", "Tested on a fork, not live yet", false],
 ] as const;
 
 export function Status() {
@@ -96,7 +96,7 @@ export function Status() {
         <div>
           <span className="eyebrow">Status</span>
           <h2 className="h2 mt-5">What exists today, and what does not yet.</h2>
-          <p className="lede mt-6 max-w-[440px]">Each row changes only when there is a transaction or a test behind it. Nothing below is live on Base yet.</p>
+          <p className="lede mt-6 max-w-[440px]">Each row changes only when there is a transaction or a test behind it. The contracts run on Base Sepolia, a test network.</p>
         </div>
         <ul className="rv card flex flex-col gap-1 p-3">
           {status.map(([what, state, done]) => (
