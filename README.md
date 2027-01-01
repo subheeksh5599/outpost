@@ -11,7 +11,7 @@
 ![Tests](https://img.shields.io/badge/forge%20tests-104%20passing-5b3df5)
 ![Reads](https://img.shields.io/badge/reads-Parano1d%20mainnet-111111)
 
-**[ Design ↗ ](docs/DESIGN.md)** · **[ How it works ↓ ](#how-outpost-works)** · **[ Guarantees ↓ ](#where-each-guarantee-is-enforced)** · **[ Threat model ↗ ](docs/DESIGN.md#threat-model)** · **[ Build plan ↓ ](#build-plan)**
+**[ Live site ↗ ](https://outpost-noid.vercel.app)** · **[ Open the app ↗ ](https://outpost-noid.vercel.app/app)** · **[ Design ↗ ](docs/DESIGN.md)** · **[ How it works ↓ ](#how-outpost-works)** · **[ Guarantees ↓ ](#where-each-guarantee-is-enforced)** · **[ Threat model ↗ ](docs/DESIGN.md#threat-model)** · **[ Build plan ↓ ](#build-plan)**
 
 </div>
 
@@ -35,7 +35,7 @@ NOID payment  +  its receipt  +  Parano1d headers 18 blocks deep  =  USDC releas
 | Receipt verifier | Live. Accepted real mainnet payment `ca1720ce…` (height 446,634) against the live header store | [0x925536DF…](https://sepolia.basescan.org/address/0x925536DFBECcE66bA1C1F98f054cC76877164Ac5), page cache tx [0x6c6eb31b…](https://sepolia.basescan.org/tx/0x6c6eb31b857adb41e433784212d8ae88f651b18e48f67bbefb47874a5ec733d7), 11 real receipts in `ReceiptVerifier.t.sol` |
 | Order book | Live. Order #0 opened on chain | [0x58b02260…](https://sepolia.basescan.org/address/0x58b022603D4D785b7125cF203fDcC0BF8A9a5209), [createOrder tx](https://sepolia.basescan.org/tx/0x5cfc7a2b9451af0491d752b04a7fc3a68d0a0537edefcd7a9a44682251024bb9), `OrderBook.t.sol` (48 tests) |
 | Header relayer | Working, run on demand. 24 real headers relayed past the checkpoint at 446,631 | `tools/relayer`, e.g. [0x79739a04…](https://sepolia.basescan.org/tx/0x79739a04b4fab9822f1ff083d4b28122a20608c04335e9453935267fdcb1dc3a) |
-| Web app | Built: landing page plus `/app` (orders, buy, order actions, payment check, relay status) | `web/` |
+| Web app | [Live](https://outpost-noid.vercel.app): landing page plus `/app` (orders, buy, order actions, payment check, relay status) | `web/` |
 | Source verification | Exact match on Sourcify for all three contracts | [Sourcify](https://sourcify.dev/) |
 | Settlement with a fresh NOID payment | Run end to end on a fork of Base Sepolia with the real contracts, a real receipt and real headers. Not yet run live | Needs one new NOID payment after a reservation |
 

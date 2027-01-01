@@ -31,9 +31,9 @@ function num(v: unknown): number | null {
 }
 
 export const CHAIN_ID = 84532;
-export const RPC_URL: string = env.VITE_RPC_URL || "https://sepolia.base.org";
-/** Base Sepolia's public RPC refuses eth_getLogs over 200 blocks. */
-export const LOG_RANGE = num(env.VITE_LOG_RANGE) ?? 200;
+export const RPC_URL: string = env.VITE_RPC_URL || "https://base-sepolia-rpc.publicnode.com";
+/** Blocks per eth_getLogs call. sepolia.base.org refuses more than 200, so lower this if you point RPC_URL there. */
+export const LOG_RANGE = num(env.VITE_LOG_RANGE) ?? 5000;
 /** How far back the event feed reaches on first load when the deploy block is far behind. */
 export const LOG_LOOKBACK = num(env.VITE_LOG_LOOKBACK) ?? 12000;
 

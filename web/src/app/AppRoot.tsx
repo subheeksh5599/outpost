@@ -197,6 +197,16 @@ function NotDeployed() {
   );
 }
 
+function TestNotice() {
+  return (
+    <div className="mb-8 rounded-[24px] bg-butter px-5 py-4 text-[15px] leading-relaxed text-ink" role="note" data-testid="test-notice">
+      <strong className="font-black">Test version.</strong> USDC here is free test money with no value, but NOID is real. You can open orders,
+      reserve and refund. Claims also need fresh Parano1d headers on Base, which are posted by hand for now.{" "}
+      <strong className="font-black">Do not send real NOID to fill an order.</strong>
+    </div>
+  );
+}
+
 function Shapes() {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
@@ -273,6 +283,7 @@ export default function AppRoot() {
       </header>
       <main className="shell overflow-x-clip pb-32 pt-8 md:pt-12">
         {!DEPLOYED && <NotDeployed />}
+        <TestNotice />
         <div key={orderMatch ? "order" : path}>{page}</div>
       </main>
       <TxDock />
