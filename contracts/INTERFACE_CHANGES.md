@@ -51,3 +51,24 @@ semantic choice; the functions, structs, enum and events in the spec are unchang
 - Custom errors: `BadParams, BadStatus(Status), NotBuyer, NotSeller, TooEarly, TooLate,
   WrongSender, StalePayment, ReceiptAlreadyUsed, NotDeepEnough, Underpaid(uint256,uint256),
   StillCanonical, NoLongerCanonical, TransferFailed, Reentrancy`.
+
+## HeaderStore
+
+Written by the header work. The spec functions and events are unchanged.
+
+- `constructor(bytes context)`: 36 raw headers concatenated, heights checkpoint-35 .. checkpoint
+  (`contracts/deployments/checkpoint.json`, written by `tools/relayer/checkpoint.ts`). Only the
+  checkpoint is hashed on chain; `contextHash()` and the free view
+  `checkContextLink(bytes context, uint256 i) returns (bool)` let anyone check each link.
+- `StoredHeader.target` is the 32 target bytes read as a little-endian number (the value
+  `le256_lt` compares). `cumulativeWork` counts from the first context header, not genesis.
+- For the 35 ancestors of the checkpoint only parent, height, timestamp, logSlots and
+  activeSlotCount are stored (and the target for the last 6); `canonicalAt` starts at the
+  checkpoint height. New headers must extend the checkpoint or a descendant (`BelowCheckpoint`).
+- Added views: `tipId()`, `tipHeight()`, `checkpointHeight()`, `checkpointId()`,
+  `headerDigests(bytes raw) returns (bytes32 id, bytes32 pow)`.
+- `submitHeaders` skips a header that is already stored instead of reverting.
+- Errors: `BadLength, BadContext, UnknownParent(bytes32), BelowCheckpoint, BadHeight,
+  BadDifficultyTarget(uint256 expected, uint256 got), BadTimestamp, BadPow,
+  BadLogSlotsExpansion(uint32 expected, uint32 got), MissingAncestor`.
+- Gas: one header about 7.25M, two headers in one call about 14.3M (the relayer default).
