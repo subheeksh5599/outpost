@@ -1,0 +1,419 @@
+import { useState } from "react";
+import type { Address } from "viem";
+import { headerStoreAbi, orderBookAbi } from "../abi";
+import { approveUsdcIfNeeded, publicClient, runTx, useWallet, wouldSucceed } from "../chain";
+import { CHALLENGE_SECONDS, DEPLOYED, HEADER_STORE, NOID_BLOCK_SECONDS, ORDER_BOOK, RESERVATION_SECONDS } from "../config";
+import { bumpOrders, useBlockTime, useEvents, useNow, useOrder, usePoll, useStoreTip, type ChainEvent, type Order } from "../hooks";
+import { fmt6, hexToNoidAddress, parseNoidOwner, short } from "../noid";
+import { PaymentCheck } from "../PaymentCheck";
+import { claimWithReceipt, type ClaimProgress } from "../claim";
+import { Link } from "../router";
+import { ActionButton, AddrLink, Card, Copy, CountdownRing, Empty, Field, Notice, Row, StatusChip, Step, TxLink, fmtDate, fmtDuration, inputCls, useEntrance, type StepState } from "../ui";
+import { confetti } from "../../components/UI";
+import { pricePerNoid } from "./Orders";
+
+const ZERO = /^0x0*$/;
+const same = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+export const depositFor = (usdc: bigint) => {
+  const two = (usdc * 2n) / 100n;
+  return two > 1_000_000n ? two : 1_000_000n;
+};
+
+function NoidOwner({ hex }: { hex: string }) {
+  const a = hexToNoidAddress(hex);
+  return <Copy text={a ?? hex} show={short(a ?? hex, 10, 6)} />;
+}
+
+function EventRow({ e }: { e: ChainEvent }) {
+  const t = useBlockTime(e.blockNumber);
+  const words: Record<string, string> = {
+    OrderCreated: "Order opened",
+    Reserved: "Reserved by a seller",
+    Claimed: "Payment claimed",
+    Settled: "Settled, seller paid",
+    Challenged: "Challenged, back to open",
+    ReservationExpired: "Reservation expired",
+    Refunded: "Refunded to the buyer",
+  };
+  return (
+    <li className="drop-in flex items-center justify-between gap-3 rounded-[18px] bg-bg px-4 py-3">
+      <div className="min-w-0">
+        <div className="text-[14px] font-black">{words[e.name] ?? e.name}</div>
+        <div className="text-[12px] text-muted">{t ? fmtDate(t) : `block ${e.blockNumber.toString()}`}</div>
+      </div>
+      <TxLink hash={e.txHash} />
+    </li>
+  );
+}
+
+function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
+  const [noid, setNoid] = useState("");
+  const parsed = parseNoidOwner(noid);
+  const onchain = usePoll(`dep:${o.id}`, () => publicClient.readContract({ address: ORDER_BOOK!, abi: orderBookAbi, functionName: "depositFor", args: [o.usdcAmount] }) as Promise<bigint>, 600000);
+  const dep = onchain.data ?? depositFor(o.usdcAmount);
+  const now = useNow();
+  const late = Number(o.deadline) <= now;
+  const [phase, setPhase] = useState<"idle" | "approve" | "reserve" | "done" | "fail">("idle");
+  const go = async () => {
+    if (!parsed || !("hex" in parsed) || !ORDER_BOOK) return;
+    setPhase("approve");
+    if (!(await approveUsdcIfNeeded(ORDER_BOOK, dep, `Approve ${fmt6(dep)} USDC deposit`))) return setPhase("fail");
+    setPhase("reserve");
+    const rc = await runTx({ label: `Reserve order #${o.id}`, address: ORDER_BOOK, abi: orderBookAbi, functionName: "reserve", args: [o.id, parsed.hex] });
+    setPhase(rc ? "done" : "fail");
+    bumpOrders();
+  };
+  return (
+    <Card tone="bg-peach">
+      <h2 className="text-[22px] font-black">Fill this order</h2>
+      <p className="mt-2 text-[14px] leading-relaxed text-soft">
+        Reserve it for {RESERVATION_SECONDS / 60} minutes with a {fmt6(dep)} USDC deposit, then pay {fmt6(o.noidAmount, 6)} NOID from the address you name here.
+      </p>
+      <div className="mt-5">
+        <Field label="NOID address you will pay from" error={parsed && "error" in parsed ? parsed.error : null} hint={parsed && "hex" in parsed ? <span className="data break-all">{/^o1/i.test(noid.trim()) ? parsed.hex : parsed.address}</span> : "The receipt's input must come from this address."}>
+          <input className={`${inputCls} data text-[14px]`} placeholder="o1… or 0x…" value={noid} onChange={(e) => setNoid(e.target.value)} data-testid="seller-noid" />
+        </Field>
+      </div>
+      <ol className="mt-4 flex flex-col gap-1">
+        <Step n={1} title={`Approve ${fmt6(dep)} USDC deposit`} state={phase === "approve" ? "now" : phase === "reserve" || phase === "done" ? "done" : "todo"}>
+          The deposit goes to the buyer if you reserve and never claim.
+        </Step>
+        <Step n={2} title="Reserve" state={phase === "reserve" ? "now" : phase === "done" ? "done" : phase === "fail" ? "fail" : "todo"}>
+          Returned with the USDC when the order settles.
+        </Step>
+      </ol>
+      <ActionButton onClick={go} disabled={late || !parsed || !("hex" in parsed) || phase === "approve" || phase === "reserve"} className="mt-5 w-full">
+        {late ? "Past the deadline, no longer reservable" : me ? "Approve and reserve" : "Connect and reserve"}
+      </ActionButton>
+    </Card>
+  );
+}
+
+function ClaimPanel({ o, now }: { o: Order; now: number }) {
+  const { data: tip } = useStoreTip();
+  const [ready, setReady] = useState<{ hex: `0x${string}` | null; ok: boolean }>({ hex: null, ok: false });
+  const [prog, setProg] = useState<ClaimProgress | null>(null);
+  const until = Number(o.reservedUntil);
+  const claim = async () => {
+    if (!ready.hex || !ORDER_BOOK) return;
+    await claimWithReceipt(o.id, ready.hex, setProg);
+    bumpOrders();
+  };
+  const cacheState: StepState = !prog ? "todo" : prog.phase === "counting" || prog.phase === "caching" ? "now" : prog.phase === "failed" && prog.cached < prog.pages ? "fail" : prog.pages > 0 || prog.phase !== "failed" ? "done" : "fail";
+  const claimState: StepState = !prog ? "todo" : prog.phase === "claiming" ? "now" : prog.phase === "done" ? "done" : prog.phase === "failed" && prog.cached === prog.pages && prog.pages > 0 ? "fail" : "todo";
+  return (
+    <Card tone="bg-sky">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-[22px] font-black">Claim with your receipt</h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-soft">
+            Pay {fmt6(o.noidAmount, 6)} NOID to <NoidOwner hex={o.noidRecipient} /> from <NoidOwner hex={o.sellerNoid} />, wait {o.minDepth} blocks, then claim.
+          </p>
+        </div>
+        <CountdownRing start={until - RESERVATION_SECONDS} end={until} now={now} />
+      </div>
+      <div className="mt-5">
+        <PaymentCheck order={o} tip={tip} onReady={(hex, ok) => setReady({ hex, ok })} />
+      </div>
+      <ol className="mt-5 flex flex-col gap-1">
+        <Step n={1} title="Cache the receipt's page hashes" state={cacheState}>
+          {prog && prog.pages > 0 ? `${prog.cached} of ${prog.pages} page${prog.pages === 1 ? "" : "s"} cached.` : "One transaction per page not yet cached. Anyone may send these; they keep the claim under Base's gas cap."}
+        </Step>
+        <Step n={2} title="Claim" state={claimState}>
+          The order book verifies the receipt against its stored headers and marks the order claimed.
+        </Step>
+      </ol>
+      <ActionButton onClick={claim} disabled={!ready.hex} className="mt-5 w-full">
+        {ready.hex && !ready.ok ? "Claim anyway (checks not all passing)" : "Claim USDC"}
+      </ActionButton>
+      {ready.hex && !ready.ok && <p className="mt-2 text-[13px] text-muted">The order book runs every check itself; a claim that would fail is stopped before your wallet is asked to sign.</p>}
+    </Card>
+  );
+}
+
+function useEligible(fn: string, o: Order | null, account: Address | null) {
+  return usePoll(
+    DEPLOYED && o ? `elig:${fn}:${o.id}:${o.status}:${account}` : null,
+    () => wouldSucceed(ORDER_BOOK!, orderBookAbi, fn, [o!.id], account),
+    10000,
+  );
+}
+
+function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null }) {
+  const opens = Number(o.claimedAt) + CHALLENGE_SECONDS;
+  const settle = useEligible("settle", o, me ?? o.seller);
+  const challenge = useEligible("challenge", o, me ?? o.buyer);
+  const { data: tip } = useStoreTip();
+  const claimState = usePoll(
+    HEADER_STORE ? `claimstate:${o.id}:${o.claimHeight}` : null,
+    async () => {
+      const [id, fin] = await Promise.all([
+        publicClient.readContract({ address: HEADER_STORE!, abi: headerStoreAbi, functionName: "canonicalAt", args: [o.claimHeight] }) as Promise<`0x${string}`>,
+        publicClient.readContract({ address: HEADER_STORE!, abi: headerStoreAbi, functionName: "isFinal", args: [o.claimHeight, BigInt(o.minDepth)] }) as Promise<boolean>,
+      ]);
+      return { id, fin };
+    },
+    10000,
+  );
+  const doSettle = async (x: number, y: number) => {
+    if (!ORDER_BOOK) return;
+    const rc = await runTx({ label: `Settle order #${o.id}`, address: ORDER_BOOK, abi: orderBookAbi, functionName: "settle", args: [o.id] });
+    bumpOrders();
+    if (rc) confetti(x, y, 120);
+  };
+  return (
+    <Card tone="bg-mint">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-[22px] font-black">Challenge window</h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-soft">
+            Anyone can settle once {CHALLENGE_SECONDS / 60} minutes pass and block {o.claimHeight.toLocaleString("en-US")} is still on the store's best chain.
+          </p>
+        </div>
+        <CountdownRing start={Number(o.claimedAt)} end={opens} now={now} />
+      </div>
+      <div className="mt-4 flex flex-col gap-2">
+        {claimState.data && (
+          <>
+            <Notice tone={ZERO.test(claimState.data.id) ? "bad" : "good"}>
+              {ZERO.test(claimState.data.id) ? `Block ${o.claimHeight} is not on the store's best chain now.` : `Block ${o.claimHeight} is on the store's best chain.`}
+            </Notice>
+            <Notice tone={claimState.data.fin ? "good" : "warn"}>
+              {claimState.data.fin
+                ? `Deep enough: store tip ${tip ? tip.height.toLocaleString("en-US") : ""} is ${o.minDepth}+ blocks above it.`
+                : `Not ${o.minDepth} blocks deep on the store yet${tip ? `: tip ${tip.height.toLocaleString("en-US")}` : ""}.`}
+            </Notice>
+          </>
+        )}
+      </div>
+      <SettleButton disabled={now < opens || !settle.data?.ok} onSettle={doSettle} label={now < opens ? `Settle in ${fmtDuration(opens - now)}` : "Settle"} />
+      {now >= opens && settle.data && !settle.data.ok && <p className="mt-2 text-[13px] font-bold text-[#8a2457]">Not yet: {settle.data.reason}</p>}
+      {challenge.data?.ok && (
+        <ActionButton
+          tone="soft"
+          className="mt-3 w-full"
+          onClick={async () => {
+            await runTx({ label: `Challenge order #${o.id}`, address: ORDER_BOOK!, abi: orderBookAbi, functionName: "challenge", args: [o.id] });
+            bumpOrders();
+          }}
+        >
+          Challenge: the claimed block left the best chain
+        </ActionButton>
+      )}
+    </Card>
+  );
+}
+
+function SettleButton({ disabled, onSettle, label }: { disabled: boolean; onSettle: (x: number, y: number) => Promise<void>; label: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={disabled || busy}
+      onClick={async (e) => {
+        const r = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+        setBusy(true);
+        try {
+          await onSettle(r.left + r.width / 2, r.top + r.height / 2);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="btn btn-primary mt-5 h-12 w-full justify-center text-[15px] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+      data-testid="settle"
+    >
+      {busy && <span className="spin h-4 w-4 rounded-full border-[3px] border-current border-r-transparent" />}
+      {label}
+    </button>
+  );
+}
+
+export function OrderPage({ id }: { id: bigint }) {
+  const w = useWallet();
+  const now = useNow();
+  const { data: o, error } = useOrder(id);
+  const ev = useEvents();
+  const ref = useEntrance(o ? `${o.status}` : "none");
+  const refund = useEligible("refund", o ?? null, w.address ?? o?.buyer ?? null);
+  const expire = useEligible("expireReservation", o ?? null, w.address ?? o?.buyer ?? null);
+
+  if (!DEPLOYED)
+    return (
+      <div ref={ref}>
+        <Empty title={`Order #${id} does not exist`} tone="bg-butter">
+          The order book is not deployed yet. <Link to="/app" className="font-black text-accent">Back to orders</Link>
+        </Empty>
+      </div>
+    );
+  if (!o)
+    return (
+      <div ref={ref}>
+        {error ? (
+          <Empty title="Could not read this order">{error.split("\n")[0]}</Empty>
+        ) : (
+          <div className="shimmer h-[320px] rounded-[32px]" />
+        )}
+      </div>
+    );
+  if (o.status === 0)
+    return (
+      <div ref={ref}>
+        <Empty title={`Order #${id} does not exist`}>
+          Nobody has opened an order with this number. <Link to="/app" className="font-black text-accent">Back to orders</Link>
+        </Empty>
+      </div>
+    );
+
+  const meBuyer = same(w.address, o.buyer);
+  const meSeller = same(w.address, o.seller) && !ZERO.test(o.seller);
+  const events = ev.events.filter((e) => e.address.toLowerCase() === ORDER_BOOK!.toLowerCase() && (e.args.id as bigint | undefined) === o.id);
+  const dl = Number(o.deadline);
+  const price = pricePerNoid(o);
+
+  return (
+    <div ref={ref}>
+      <div className="ga flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <Link to="/app" className="text-[14px] font-black text-accent">
+            ← All orders
+          </Link>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <h1 className="h2">Order #{o.id.toString()}</h1>
+            <StatusChip status={o.status} />
+          </div>
+          <p className="num mt-3 text-[20px] font-bold text-soft">
+            {fmt6(o.usdcAmount)} USDC for {fmt6(o.noidAmount, 6)} NOID{price != null && <span className="text-muted"> · ${price.toFixed(4)} per NOID</span>}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+        <div className="flex flex-col gap-6">
+          <Card tone="bg-lilac">
+            <h2 className="mb-2 text-[20px] font-black">Details</h2>
+            <Row k="Buyer">
+              <AddrLink a={o.buyer} you={meBuyer} />
+            </Row>
+            <Row k="Pays">{fmt6(o.usdcAmount, 6)} USDC</Row>
+            <Row k="Wants">{fmt6(o.noidAmount, 6)} NOID</Row>
+            <Row k="NOID goes to">
+              <NoidOwner hex={o.noidRecipient} />
+            </Row>
+            <Row k="Minimum depth">{o.minDepth} blocks, about {fmtDuration(o.minDepth * NOID_BLOCK_SECONDS)}</Row>
+            <Row k="Deadline">
+              {fmtDate(dl)} {dl > now ? <span className="text-muted">(in {fmtDuration(dl - now)})</span> : <span className="text-muted">(passed)</span>}
+            </Row>
+            {!ZERO.test(o.seller) && (
+              <>
+                <Row k="Seller">
+                  <AddrLink a={o.seller} you={meSeller} />
+                </Row>
+                <Row k="Deposit">{fmt6(o.deposit, 6)} USDC</Row>
+                <Row k="Seller pays from">
+                  <NoidOwner hex={o.sellerNoid} />
+                </Row>
+                <Row k="Store tip at reservation">{o.reservedAtTip.toLocaleString("en-US")}</Row>
+                <Row k="Reserved until">{fmtDate(Number(o.reservedUntil))}</Row>
+              </>
+            )}
+            {!ZERO.test(o.claimTxid) && (
+              <>
+                <Row k="NOID payment">
+                  <Copy text={o.claimTxid.slice(2)} />
+                </Row>
+                <Row k="Paid in block">{o.claimHeight.toLocaleString("en-US")}</Row>
+                <Row k="Claimed at">{fmtDate(Number(o.claimedAt))}</Row>
+              </>
+            )}
+          </Card>
+          <Card>
+            <h2 className="text-[20px] font-black">History</h2>
+            {events.length ? (
+              <ul className="mt-4 flex flex-col gap-2">
+                {events.map((e) => (
+                  <EventRow key={`${e.txHash}:${e.logIndex}`} e={e} />
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-[14px] text-muted">
+                {ev.scanning ? "Reading events from Base" : `No events for this order since block ${ev.from?.toString() ?? "·"}.`}
+              </p>
+            )}
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-6">
+          {o.status === 1 && !meBuyer && <ReservePanel o={o} me={w.address} />}
+          {o.status === 1 && meBuyer && (
+            <Card tone="bg-butter">
+              <h2 className="text-[22px] font-black">Waiting for a seller</h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-soft">
+                {dl > now ? `You can take the USDC back after the deadline, in ${fmtDuration(dl - now)}, if nobody has reserved it.` : "The deadline has passed. Take the USDC back."}
+              </p>
+              <ActionButton
+                className="mt-5 w-full"
+                disabled={!refund.data?.ok}
+                onClick={async () => {
+                  await runTx({ label: `Refund order #${o.id}`, address: ORDER_BOOK!, abi: orderBookAbi, functionName: "refund", args: [o.id] });
+                  bumpOrders();
+                }}
+              >
+                {dl > now ? `Refund in ${fmtDuration(dl - now)}` : "Refund USDC"}
+              </ActionButton>
+              {dl <= now && refund.data && !refund.data.ok && <p className="mt-2 text-[13px] font-bold text-[#8a2457]">{refund.data.reason}</p>}
+            </Card>
+          )}
+          {o.status === 1 && meBuyer && <ReservePanel o={o} me={w.address} />}
+          {o.status === 2 && meSeller && <ClaimPanel o={o} now={now} />}
+          {o.status === 2 && !meSeller && (
+            <Card tone="bg-butter">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-[22px] font-black">Reserved</h2>
+                  <p className="mt-2 text-[14px] leading-relaxed text-soft">
+                    {meBuyer ? "A seller is paying you in NOID now." : "Another seller holds this order."} If no claim lands by {fmtDate(Number(o.reservedUntil))}, anyone can release it and the deposit goes to the buyer.
+                  </p>
+                </div>
+                <CountdownRing start={Number(o.reservedUntil) - RESERVATION_SECONDS} end={Number(o.reservedUntil)} now={now} />
+              </div>
+            </Card>
+          )}
+          {o.status === 2 && Number(o.reservedUntil) <= now && (
+            <Card tone="bg-rose">
+              <h2 className="text-[22px] font-black">Reservation lapsed</h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-soft">No claim arrived in time. Anyone can reopen the order; the {fmt6(o.deposit)} USDC deposit goes to the buyer.</p>
+              <ActionButton
+                className="mt-5 w-full"
+                disabled={!expire.data?.ok}
+                onClick={async () => {
+                  await runTx({ label: `Expire reservation on #${o.id}`, address: ORDER_BOOK!, abi: orderBookAbi, functionName: "expireReservation", args: [o.id] });
+                  bumpOrders();
+                }}
+              >
+                Expire reservation
+              </ActionButton>
+              {expire.data && !expire.data.ok && <p className="mt-2 text-[13px] font-bold text-[#8a2457]">{expire.data.reason}</p>}
+            </Card>
+          )}
+          {o.status === 3 && <SettlePanel o={o} now={now} me={w.address} />}
+          {o.status === 4 && (
+            <Card tone="bg-lilac">
+              <span aria-hidden="true" className="wiggle mb-4 inline-block text-[44px]">✦</span>
+              <h2 className="text-[24px] font-black">Settled</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-soft">
+                The seller received {fmt6(o.usdcAmount)} USDC plus the {fmt6(o.deposit)} USDC deposit for a NOID payment Base checked itself.
+              </p>
+            </Card>
+          )}
+          {o.status === 5 && (
+            <Card tone="bg-rose">
+              <h2 className="text-[24px] font-black">Refunded</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-soft">The buyer took the {fmt6(o.usdcAmount)} USDC back after the deadline.</p>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

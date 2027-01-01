@@ -162,6 +162,52 @@ body {
   .pop {
     animation: pop 0.6s cubic-bezier(0.34, 1.8, 0.5, 1);
   }
+  .spin {
+    animation: spin 0.8s linear infinite;
+  }
+  .blob {
+    animation: blobby 9s ease-in-out infinite;
+  }
+  .wiggle {
+    animation: wiggle 3.6s ease-in-out infinite;
+  }
+  .shimmer {
+    background: linear-gradient(90deg, var(--color-accent-soft) 0%, #f6f3ff 50%, var(--color-accent-soft) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes blobby {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(-10px, 8px) scale(1.08);
+  }
+  66% {
+    transform: translate(6px, -6px) scale(0.95);
+  }
+}
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-8deg) scale(1.06);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
 }
 
 @keyframes marquee {
