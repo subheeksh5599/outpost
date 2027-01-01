@@ -814,6 +814,54 @@ library Poseidon2b {
         out[3] = toTower(s3);
     }
 
+    /// @notice Parano1d's 2-to-1 compress (compression.rs) under the COMPRESS tag.
+    /// @dev Digests are the Rust byte strings: lane 0 little-endian, then lane 1 little-endian.
+    function compress(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        (uint256 a0, uint256 a1) = limbs(a);
+        (uint256 b0, uint256 b1) = limbs(b);
+        (uint256 s0, uint256 s1, uint256 s2, uint256 s3) =
+            permuteFlat(toFlat(a0), toFlat(a1), 0xf7d3d29392e4066d5bdb7e6a6dcf6071, 0xd7446d58a7be220b7c7a0f1e5c161769);
+        (s0, s1,,) = permuteFlat(s0 ^ toFlat(b0), s1 ^ toFlat(b1), s2, s3);
+        return digest(s0, s1);
+    }
+
+    /// @notice Fixed-field sponge with finalize_no_pad: absorb tower-basis fields two per
+    ///         permutation into a state seeded with the tag's capacity IV, then squeeze lanes 0, 1.
+    function spongeNoPad(bytes8 tag, uint256[] memory towerFields) internal pure returns (bytes32) {
+        uint256 n = towerFields.length;
+        require(n % 2 == 0, "Poseidon2b: odd field count");
+        uint256 label = uint64(tag);
+        uint256 s0;
+        uint256 s1;
+        uint256 s2 = toFlat((label << 64) & MASK128);
+        uint256 s3 = toFlat(label);
+        for (uint256 i = 0; i < n; i += 2) {
+            (s0, s1, s2, s3) = permuteFlat(s0 ^ toFlat(towerFields[i]), s1 ^ toFlat(towerFields[i + 1]), s2, s3);
+        }
+        return digest(s0, s1);
+    }
+
+    /// @notice A Rust 32-byte digest as its two tower-basis u128 lanes (little-endian halves).
+    function limbs(bytes32 d) internal pure returns (uint256 lo, uint256 hi) {
+        lo = bswap128(uint256(d) >> 128);
+        hi = bswap128(uint256(d) & MASK128);
+    }
+
+    /// @notice Flat-basis lanes 0 and 1 as the Rust digest bytes.
+    function digest(uint256 flat0, uint256 flat1) internal pure returns (bytes32) {
+        return bytes32((bswap128(toTower(flat0)) << 128) | bswap128(toTower(flat1)));
+    }
+
+    /// @notice Reverse the 16 low bytes of v.
+    function bswap128(uint256 v) internal pure returns (uint256 r) {
+        assembly ("memory-safe") {
+            v := or(shr(8, and(v, 0xff00ff00ff00ff00ff00ff00ff00ff00)), shl(8, and(v, 0x00ff00ff00ff00ff00ff00ff00ff00ff)))
+            v := or(shr(16, and(v, 0xffff0000ffff0000ffff0000ffff0000)), shl(16, and(v, 0x0000ffff0000ffff0000ffff0000ffff)))
+            v := or(shr(32, and(v, 0xffffffff00000000ffffffff00000000)), shl(32, and(v, 0x00000000ffffffff00000000ffffffff)))
+            r := or(shr(64, v), and(shl(64, v), 0xffffffffffffffffffffffffffffffff))
+        }
+    }
+
     /// @notice Tower basis to flat basis (Parano1d tower_to_flat_u128).
     function toFlat(uint256 x) internal pure returns (uint256 y) {
         assembly ("memory-safe") {

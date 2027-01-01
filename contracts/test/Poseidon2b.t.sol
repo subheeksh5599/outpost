@@ -42,6 +42,35 @@ contract Poseidon2bTest is Test {
         }
     }
 
+    function test_compressMatchesRust() public view {
+        uint256 n = 6;
+        for (uint256 k = 0; k < n; k++) {
+            string memory base = string.concat(".compress[", vm.toString(k), "]");
+            bytes32 a = vm.parseJsonBytes32(vectors, string.concat(base, ".a"));
+            bytes32 b = vm.parseJsonBytes32(vectors, string.concat(base, ".b"));
+            bytes32 want = vm.parseJsonBytes32(vectors, string.concat(base, ".out"));
+            assertEq(Poseidon2b.compress(a, b), want, string.concat("compress vector ", vm.toString(k)));
+        }
+    }
+
+    function test_spongeNoPadMatchesRust() public view {
+        for (uint256 k = 0; k < 2; k++) {
+            string memory base = string.concat(".sponge_no_pad[", vm.toString(k), "]");
+            string memory tag = vm.parseJsonString(vectors, string.concat(base, ".tag"));
+            uint256[] memory fields = vm.parseJsonUintArray(vectors, string.concat(base, ".fields"));
+            bytes32 want = vm.parseJsonBytes32(vectors, string.concat(base, ".out"));
+            assertEq(fields.length, 16);
+            assertEq(Poseidon2b.spongeNoPad(bytes8(bytes(tag)), fields), want, string.concat("sponge ", tag));
+        }
+    }
+
+    function test_gas_compress() public {
+        uint256 g = gasleft();
+        bytes32 d = Poseidon2b.compress(bytes32(uint256(1)), bytes32(uint256(2)));
+        emit log_named_uint("gas per compress", g - gasleft());
+        assertTrue(d != 0);
+    }
+
     function test_gas_permuteFlat() public {
         uint256 g = gasleft();
         (uint256 a, uint256 b,,) = Poseidon2b.permuteFlat(1, 2, 3, 4);
