@@ -1,35 +1,54 @@
+import { useEffect, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 import { useGSAP } from "@gsap/react";
-import { Header } from "./components/Header";
-import { Hero } from "./components/Hero";
-import { LiveBand, Marquee } from "./components/LiveBand";
-import { Market } from "./components/Market";
-import { Mechanism } from "./components/Mechanism";
-import { Chain, Checks } from "./components/Checks";
-import { Closer, Footer, Quantum, Status, Trust } from "./components/Sections";
+import Lenis from "lenis";
+import { Header } from "./site/Header";
+import { Opening } from "./site/Opening";
+import { Order } from "./site/Order";
+import { Checks } from "./site/Checks";
+import { Depth } from "./site/Depth";
+import { Trust } from "./site/Trust";
+import { Questions } from "./site/Questions";
+import { Closing } from "./site/Closing";
+import { useLiveCheck } from "./site/live";
 
-gsap.registerPlugin(ScrollTrigger, MotionPathPlugin, useGSAP);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 export default function App() {
+  const live = useLiveCheck();
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const lenis = new Lenis({ anchors: true, lerp: 0.11 });
+    lenis.on("scroll", ScrollTrigger.update);
+    const tick = (t: number) => lenis.raf(t * 1000);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+    // the header turns light while it sits over a dark scene
+    const look = () => setDark([...document.querySelectorAll("[data-dark]")].some((el) => el.getBoundingClientRect().top < 48 && el.getBoundingClientRect().bottom > 48));
+    window.addEventListener("scroll", look, { passive: true });
+    look();
+    document.fonts.ready.then(() => ScrollTrigger.refresh());
+    return () => {
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+      window.removeEventListener("scroll", look);
+    };
+  }, []);
+
   return (
     <>
-      <Header />
+      <Header dark={dark} />
       <main>
-        <Hero />
-        <Marquee />
-        <LiveBand />
-        <Market />
-        <Mechanism />
+        <Opening live={live} />
+        <Order />
         <Checks />
-        <Chain />
+        <Depth />
         <Trust />
-        <Quantum />
-        <Status />
-        <Closer />
+        <Questions />
       </main>
-      <Footer />
+      <Closing />
     </>
   );
 }

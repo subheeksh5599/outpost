@@ -7,9 +7,9 @@ import { Card, Empty, TxLink, fmtDate, fmtDuration, useEntrance, Num } from "../
 function HeaderRow({ e }: { e: ChainEvent }) {
   const t = useBlockTime(e.blockNumber);
   return (
-    <li className="drop-in flex items-center justify-between gap-3 rounded-[18px] bg-bg px-4 py-3">
+    <li className="drop-in flex items-center justify-between gap-3 rounded-[12px] bg-bg px-4 py-3">
       <div className="min-w-0">
-        <div className="num text-[15px] font-black">Height {(e.args.height as bigint).toLocaleString("en-US")}</div>
+        <div className="num text-[15px] font-medium">Height {(e.args.height as bigint).toLocaleString("en-US")}</div>
         <div className="data truncate text-[12px] text-muted">{short(e.args.id as string, 10, 8)}</div>
       </div>
       <div className="shrink-0 text-right text-[12px] text-muted">
@@ -41,14 +41,11 @@ export function RelayPage() {
     <div ref={ref}>
       <div className="ga flex flex-wrap items-end justify-between gap-6">
         <div>
-          <span className="eyebrow">
-            <span className="live-dot" /> Header relay
-          </span>
-          <h1 className="h2 mt-4">Parano1d headers on Base</h1>
-          <p className="lede mt-3 max-w-[600px]">Anyone can post Parano1d block headers to the store. Claims wait until the paid block is deep enough here.</p>
+          <h1 className="display">Parano1d headers on Base</h1>
+          <p className="text-[17px] leading-[1.55] text-soft mt-3 max-w-[600px]">Anyone can post Parano1d block headers to the store. Claims wait until the paid block is deep enough here.</p>
         </div>
         {HEADER_STORE && (
-          <a href={addrUrl(HEADER_STORE)} target="_blank" rel="noreferrer" className="pill text-[14px] text-soft hover:text-accent">
+          <a href={addrUrl(HEADER_STORE)} target="_blank" rel="noreferrer" className="text-[15px] text-soft hover:text-accent">
             Header store <span className="data">{short(HEADER_STORE)}</span>
           </a>
         )}
@@ -56,8 +53,8 @@ export function RelayPage() {
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <Card tone="bg-sky">
-          <div className="text-[13px] font-bold text-muted">Best tip on Base</div>
-          <div className="num mt-2 text-[40px] font-black leading-none tracking-[-0.03em]" data-testid="store-tip">
+          <div className="text-[13px] font-normal text-muted">Best tip on Base</div>
+          <div className="num mt-2 text-[40px] font-medium leading-none tracking-[-0.03em]" data-testid="store-tip">
             {tip ? <Num value={Number(tip.height)} /> : <span className="text-muted">{DEPLOYED ? "·" : "none"}</span>}
           </div>
           <div className="mt-2 text-[13px] text-muted">
@@ -65,15 +62,15 @@ export function RelayPage() {
           </div>
         </Card>
         <Card tone="bg-peach">
-          <div className="text-[13px] font-bold text-muted">Parano1d mainnet tip</div>
-          <div className="num mt-2 text-[40px] font-black leading-none tracking-[-0.03em]" data-testid="noid-tip">
+          <div className="text-[13px] font-normal text-muted">Parano1d mainnet tip</div>
+          <div className="num mt-2 text-[40px] font-medium leading-none tracking-[-0.03em]" data-testid="noid-tip">
             {noid ? <Num value={noid.tip_height} /> : <span className="text-muted">·</span>}
           </div>
           <div className="mt-2 text-[13px] text-muted">{noidErr ? "Explorer unavailable" : noid ? `Last block ${fmtDuration(Date.now() / 1000 - noid.tip_ts)} ago` : "Reading"}</div>
         </Card>
         <Card tone="bg-mint">
-          <div className="text-[13px] font-bold text-muted">Lag</div>
-          <div className="num mt-2 text-[40px] font-black leading-none tracking-[-0.03em]" data-testid="lag">
+          <div className="text-[13px] font-normal text-muted">Lag</div>
+          <div className="num mt-2 text-[40px] font-medium leading-none tracking-[-0.03em]" data-testid="lag">
             {lag != null ? <Num value={lag} /> : <span className="text-muted">{DEPLOYED ? "·" : "none"}</span>}
             {lag != null && <span className="ml-2 text-[18px] text-muted">blocks</span>}
           </div>
@@ -85,7 +82,7 @@ export function RelayPage() {
 
       {DEPLOYED && lag != null && (
         <div className="ga card mt-4 p-5">
-          <div className="flex items-center justify-between text-[13px] font-bold text-muted">
+          <div className="flex items-center justify-between text-[13px] font-normal text-muted">
             <span>{CHECKPOINT_HEIGHT != null ? `Checkpoint ${CHECKPOINT_HEIGHT.toLocaleString("en-US")}` : "Store"}</span>
             <span>Mainnet tip</span>
           </div>
@@ -101,7 +98,7 @@ export function RelayPage() {
 
       <div className="mt-10">
         <div className="ga flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[26px] font-black tracking-[-0.01em]">Latest stored headers</h2>
+          <h2 className="text-[26px] font-medium tracking-[-0.01em]">Latest stored headers</h2>
           {DEPLOYED && (
             <span className="text-[13px] text-muted">
               {ev.scanning ? "Scanning Base" : ev.from != null && ev.to != null ? `Base blocks ${ev.from.toString()} to ${ev.to.toString()}` : ""}
@@ -117,7 +114,7 @@ export function RelayPage() {
             <Empty title={ev.scanning ? "Reading events" : "No headers in this range"}>
               {ev.error ? `Event read failed: ${ev.error}` : "No HeaderStored event in the scanned Base blocks."}
               {!ev.scanning && ev.from != null && (
-                <button type="button" onClick={scanOlder} className="mt-3 block w-full font-black text-accent">
+                <button type="button" onClick={scanOlder} className="mt-3 block font-medium text-accent">
                   Look further back
                 </button>
               )}
@@ -131,7 +128,7 @@ export function RelayPage() {
               </ul>
               <div className="mt-3 flex items-center justify-between px-1 text-[13px] text-muted">
                 <span>{headers.length} headers in the scanned range</span>
-                <button type="button" onClick={scanOlder} disabled={ev.scanning} className="font-black text-accent disabled:opacity-50">
+                <button type="button" onClick={scanOlder} disabled={ev.scanning} className="font-medium text-accent disabled:opacity-50">
                   Look further back
                 </button>
               </div>

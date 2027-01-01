@@ -117,9 +117,8 @@ export function BuyPage() {
   return (
     <div ref={ref}>
       <div className="ga">
-        <span className="eyebrow">Buy NOID with USDC</span>
-        <h1 className="h2 mt-4">Open an order</h1>
-        <p className="lede mt-3 max-w-[600px]">Lock USDC on Base. Any NOID holder can fill it with an ordinary Parano1d payment to your address.</p>
+        <h1 className="display">Open an order</h1>
+        <p className="text-[17px] leading-[1.55] text-soft mt-3 max-w-[600px]">Lock USDC on Base. Any NOID holder can fill it with an ordinary Parano1d payment to your address.</p>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
@@ -128,7 +127,7 @@ export function BuyPage() {
             <Field label="You pay" error={errors.usdc} hint={bal ? `Wallet: ${fmt6(bal.usdc)} USDC` : w.address ? "Reading balance" : "Connect a wallet to see your balance"}>
               <div className="relative">
                 <input className={inputCls} inputMode="decimal" placeholder="0.00" value={usdc} onChange={(e) => setUsdc(e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"))} data-testid="usdc" />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-black text-muted">USDC</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-medium text-muted">USDC</span>
               </div>
             </Field>
             <Field
@@ -138,12 +137,12 @@ export function BuyPage() {
             >
               <div className="relative">
                 <input className={inputCls} inputMode="decimal" placeholder="0.000000" value={noidAmt} onChange={(e) => setNoidAmt(e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"))} data-testid="noid" />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-black text-muted">NOID</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-medium text-muted">NOID</span>
               </div>
             </Field>
           </div>
           {usdcUnits && price && !noidAmt && (
-            <button type="button" onClick={() => setNoidAmt(((Number(usdcUnits) / 1e6) / price).toFixed(6))} className="mt-2 text-[13px] font-black text-accent">
+            <button type="button" onClick={() => setNoidAmt(((Number(usdcUnits) / 1e6) / price).toFixed(6))} className="mt-2 text-[13px] font-medium text-accent">
               Fill at market price ({((Number(usdcUnits) / 1e6) / price).toFixed(2)} NOID)
             </button>
           )}
@@ -158,13 +157,13 @@ export function BuyPage() {
           </div>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Field label="Deadline" hint={`Refundable after ${new Date(Number(deadline) * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}>
-              <div className="grid grid-cols-4 gap-1 rounded-[18px] bg-bg p-1">
+              <div className="grid grid-cols-4 gap-1 rounded-[12px] bg-bg p-1">
                 {presets.map(([label, s]) => (
                   <button
                     key={label}
                     type="button"
                     onClick={() => setLife(s)}
-                    className={`rounded-[14px] px-1 py-2.5 text-[13px] font-black transition-colors ${life === s ? "bg-paper text-accent shadow-[0_6px_16px_-10px_rgba(50,30,140,0.5)]" : "text-muted"}`}
+                    className={`rounded-[9px] px-1 py-2.5 text-[13px] font-medium transition-colors ${life === s ? "bg-paper text-accent" : "text-muted"}`}
                   >
                     {label}
                   </button>
@@ -179,7 +178,7 @@ export function BuyPage() {
                   <>
                     Suggested {sug.depth}: an attacker would give up about ${(sug.depth * sug.perBlock).toFixed(0)} of block rewards, at least twice the order.{" "}
                     {depthTouched && depth !== sug.depth && (
-                      <button type="button" className="font-black text-accent" onClick={() => (setDepthStr(String(sug.depth)), setDepthTouched(false))}>
+                      <button type="button" className="font-medium text-accent" onClick={() => (setDepthStr(String(sug.depth)), setDepthTouched(false))}>
                         Use {sug.depth}
                       </button>
                     )}
@@ -200,7 +199,7 @@ export function BuyPage() {
                   }}
                   data-testid="depth"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-black text-muted">blocks</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-medium text-muted">blocks</span>
               </div>
             </Field>
           </div>
@@ -209,7 +208,7 @@ export function BuyPage() {
 
         <div className="flex flex-col gap-6">
           <Card tone="bg-mint">
-            <h2 className="text-[20px] font-black">Two transactions</h2>
+            <h2 className="text-[20px] font-medium">Two transactions</h2>
             <ol className="mt-4 flex flex-col gap-1">
               <Step n={1} title="Approve USDC" state={stepState(0)}>
                 {allowance == null ? "The order book may pull exactly this amount." : needsApprove ? `Allowance now ${fmt6(allowance)} USDC.` : usdcUnits ? "Allowance already covers it." : "The order book may pull exactly this amount."}
@@ -224,7 +223,7 @@ export function BuyPage() {
             {w.address && bal && bal.usdc === 0n && (
               <p className="mt-3 text-[13px] text-muted">
                 No test USDC yet?{" "}
-                <a href={USDC_FAUCET} target="_blank" rel="noreferrer" className="font-black text-accent">
+                <a href={USDC_FAUCET} target="_blank" rel="noreferrer" className="font-medium text-accent">
                   Circle faucet
                 </a>
               </p>
@@ -234,24 +233,28 @@ export function BuyPage() {
       </div>
 
       <div className="mt-12">
-        <h2 className="ga text-[26px] font-black tracking-[-0.01em]">Your orders</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 className="ga text-[26px] font-medium tracking-[-0.01em]">Your orders</h2>
+        <div className="mt-5">
           {!w.address ? (
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div>
               <Empty title="Connect a wallet">Orders you opened from this address show up here, with a refund button once one is eligible.</Empty>
             </div>
           ) : !DEPLOYED ? (
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div>
               <Empty title="No orders exist yet" tone="bg-butter">
                 The order book is not deployed, so {short(w.address)} has no orders.
               </Empty>
             </div>
           ) : mine.length === 0 && selling.length === 0 ? (
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div>
               <Empty title="Nothing here yet">{short(w.address)} has not opened or reserved an order on this deployment.</Empty>
             </div>
           ) : (
-            [...mine, ...selling.filter((o) => !mine.includes(o))].map((o) => <OrderCard key={o.id.toString()} o={o} now={now} me={w.address} />)
+            <div className="card overflow-hidden">
+              {[...mine, ...selling.filter((o) => !mine.includes(o))].map((o) => (
+                <OrderCard key={o.id.toString()} o={o} now={now} me={w.address} />
+              ))}
+            </div>
           )}
         </div>
       </div>

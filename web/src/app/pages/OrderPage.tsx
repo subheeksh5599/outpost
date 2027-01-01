@@ -9,7 +9,7 @@ import { PaymentCheck } from "../PaymentCheck";
 import { claimWithReceipt, type ClaimProgress } from "../claim";
 import { Link } from "../router";
 import { ActionButton, AddrLink, Card, Copy, CountdownRing, Empty, Field, Notice, Row, StatusChip, Step, TxLink, fmtDate, fmtDuration, inputCls, useEntrance, type StepState } from "../ui";
-import { confetti } from "../../components/UI";
+import { confetti } from "../confetti";
 import { pricePerNoid } from "./Orders";
 
 const ZERO = /^0x0*$/;
@@ -37,9 +37,9 @@ function EventRow({ e }: { e: ChainEvent }) {
     Refunded: "Refunded to the buyer",
   };
   return (
-    <li className="drop-in flex items-center justify-between gap-3 rounded-[18px] bg-bg px-4 py-3">
+    <li className="drop-in flex items-center justify-between gap-3 rounded-[12px] bg-bg px-4 py-3">
       <div className="min-w-0">
-        <div className="text-[14px] font-black">{words[e.name] ?? e.name}</div>
+        <div className="text-[14px] font-medium">{words[e.name] ?? e.name}</div>
         <div className="text-[12px] text-muted">{t ? fmtDate(t) : `block ${e.blockNumber.toString()}`}</div>
       </div>
       <TxLink hash={e.txHash} />
@@ -66,7 +66,7 @@ function ReservePanel({ o, me }: { o: Order; me: Address | null }) {
   };
   return (
     <Card tone="bg-peach">
-      <h2 className="text-[22px] font-black">Fill this order</h2>
+      <h2 className="text-[22px] font-medium">Fill this order</h2>
       <p className="mt-2 text-[14px] leading-relaxed text-soft">
         Reserve it for {RESERVATION_SECONDS / 60} minutes with a {fmt6(dep)} USDC deposit, then pay {fmt6(o.noidAmount, 6)} NOID from the address you name here.
       </p>
@@ -106,7 +106,7 @@ function ClaimPanel({ o, now }: { o: Order; now: number }) {
     <Card tone="bg-sky">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[22px] font-black">Claim with your receipt</h2>
+          <h2 className="text-[22px] font-medium">Claim with your receipt</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-soft">
             Pay {fmt6(o.noidAmount, 6)} NOID to <NoidOwner hex={o.noidRecipient} /> from <NoidOwner hex={o.sellerNoid} />, wait {o.minDepth} blocks, then claim.
           </p>
@@ -166,7 +166,7 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
     <Card tone="bg-mint">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[22px] font-black">Challenge window</h2>
+          <h2 className="text-[22px] font-medium">Challenge window</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-soft">
             Anyone can settle once {CHALLENGE_SECONDS / 60} minutes pass and block {o.claimHeight.toLocaleString("en-US")} is still on the store's best chain.
           </p>
@@ -188,7 +188,7 @@ function SettlePanel({ o, now, me }: { o: Order; now: number; me: Address | null
         )}
       </div>
       <SettleButton disabled={now < opens || !settle.data?.ok} onSettle={doSettle} label={now < opens ? `Settle in ${fmtDuration(opens - now)}` : "Settle"} />
-      {now >= opens && settle.data && !settle.data.ok && <p className="mt-2 text-[13px] font-bold text-[#8a2457]">Not yet: {settle.data.reason}</p>}
+      {now >= opens && settle.data && !settle.data.ok && <p className="mt-2 text-[13px] font-normal text-[#8a2457]">Not yet: {settle.data.reason}</p>}
       {challenge.data?.ok && (
         <ActionButton
           tone="soft"
@@ -242,7 +242,7 @@ export function OrderPage({ id }: { id: bigint }) {
     return (
       <div ref={ref}>
         <Empty title={`Order #${id} does not exist`} tone="bg-butter">
-          The order book is not deployed yet. <Link to="/app" className="font-black text-accent">Back to orders</Link>
+          The order book is not deployed yet. <Link to="/app" className="font-medium text-accent">Back to orders</Link>
         </Empty>
       </div>
     );
@@ -252,7 +252,7 @@ export function OrderPage({ id }: { id: bigint }) {
         {error ? (
           <Empty title="Could not read this order">{error.split("\n")[0]}</Empty>
         ) : (
-          <div className="shimmer h-[320px] rounded-[32px]" />
+          <div className="shimmer h-[320px] rounded-[16px]" />
         )}
       </div>
     );
@@ -260,7 +260,7 @@ export function OrderPage({ id }: { id: bigint }) {
     return (
       <div ref={ref}>
         <Empty title={`Order #${id} does not exist`}>
-          Nobody has opened an order with this number. <Link to="/app" className="font-black text-accent">Back to orders</Link>
+          Nobody has opened an order with this number. <Link to="/app" className="font-medium text-accent">Back to orders</Link>
         </Empty>
       </div>
     );
@@ -275,15 +275,15 @@ export function OrderPage({ id }: { id: bigint }) {
     <div ref={ref}>
       <div className="ga flex flex-wrap items-end justify-between gap-5">
         <div>
-          <Link to="/app" className="text-[14px] font-black text-accent">
+          <Link to="/app" className="text-[14px] font-medium text-accent">
             ← All orders
           </Link>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <h1 className="h2">Order #{o.id.toString()}</h1>
+            <h1 className="display">Order {o.id.toString()}</h1>
             <StatusChip status={o.status} />
           </div>
-          <p className="num mt-3 text-[20px] font-bold text-soft">
-            {fmt6(o.usdcAmount)} USDC for {fmt6(o.noidAmount, 6)} NOID{price != null && <span className="text-muted"> · ${price.toFixed(4)} per NOID</span>}
+          <p className="num mt-3 text-[20px] font-normal text-soft">
+            {fmt6(o.usdcAmount)} USDC for {fmt6(o.noidAmount, 6)} NOID{price != null && <span className="text-muted">, ${price.toFixed(4)} per NOID</span>}
           </p>
         </div>
       </div>
@@ -291,7 +291,7 @@ export function OrderPage({ id }: { id: bigint }) {
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
         <div className="flex flex-col gap-6">
           <Card tone="bg-lilac">
-            <h2 className="mb-2 text-[20px] font-black">Details</h2>
+            <h2 className="mb-2 text-[20px] font-medium">Details</h2>
             <Row k="Buyer">
               <AddrLink a={o.buyer} you={meBuyer} />
             </Row>
@@ -328,7 +328,7 @@ export function OrderPage({ id }: { id: bigint }) {
             )}
           </Card>
           <Card>
-            <h2 className="text-[20px] font-black">History</h2>
+            <h2 className="text-[20px] font-medium">History</h2>
             {events.length ? (
               <ul className="mt-4 flex flex-col gap-2">
                 {events.map((e) => (
@@ -347,7 +347,7 @@ export function OrderPage({ id }: { id: bigint }) {
           {o.status === 1 && !meBuyer && <ReservePanel o={o} me={w.address} />}
           {o.status === 1 && meBuyer && (
             <Card tone="bg-butter">
-              <h2 className="text-[22px] font-black">Waiting for a seller</h2>
+              <h2 className="text-[22px] font-medium">Waiting for a seller</h2>
               <p className="mt-2 text-[14px] leading-relaxed text-soft">
                 {dl > now ? `You can take the USDC back after the deadline, in ${fmtDuration(dl - now)}, if nobody has reserved it.` : "The deadline has passed. Take the USDC back."}
               </p>
@@ -361,7 +361,7 @@ export function OrderPage({ id }: { id: bigint }) {
               >
                 {dl > now ? `Refund in ${fmtDuration(dl - now)}` : "Refund USDC"}
               </ActionButton>
-              {dl <= now && refund.data && !refund.data.ok && <p className="mt-2 text-[13px] font-bold text-[#8a2457]">{refund.data.reason}</p>}
+              {dl <= now && refund.data && !refund.data.ok && <p className="mt-2 text-[13px] font-normal text-[#8a2457]">{refund.data.reason}</p>}
             </Card>
           )}
           {o.status === 1 && meBuyer && <ReservePanel o={o} me={w.address} />}
@@ -370,7 +370,7 @@ export function OrderPage({ id }: { id: bigint }) {
             <Card tone="bg-butter">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-[22px] font-black">Reserved</h2>
+                  <h2 className="text-[22px] font-medium">Reserved</h2>
                   <p className="mt-2 text-[14px] leading-relaxed text-soft">
                     {meBuyer ? "A seller is paying you in NOID now." : "Another seller holds this order."} If no claim lands by {fmtDate(Number(o.reservedUntil))}, anyone can release it and the deposit goes to the buyer.
                   </p>
@@ -381,7 +381,7 @@ export function OrderPage({ id }: { id: bigint }) {
           )}
           {o.status === 2 && Number(o.reservedUntil) <= now && (
             <Card tone="bg-rose">
-              <h2 className="text-[22px] font-black">Reservation lapsed</h2>
+              <h2 className="text-[22px] font-medium">Reservation lapsed</h2>
               <p className="mt-2 text-[14px] leading-relaxed text-soft">No claim arrived in time. Anyone can reopen the order; the {fmt6(o.deposit)} USDC deposit goes to the buyer.</p>
               <ActionButton
                 className="mt-5 w-full"
@@ -393,14 +393,14 @@ export function OrderPage({ id }: { id: bigint }) {
               >
                 Expire reservation
               </ActionButton>
-              {expire.data && !expire.data.ok && <p className="mt-2 text-[13px] font-bold text-[#8a2457]">{expire.data.reason}</p>}
+              {expire.data && !expire.data.ok && <p className="mt-2 text-[13px] font-normal text-[#8a2457]">{expire.data.reason}</p>}
             </Card>
           )}
           {o.status === 3 && <SettlePanel o={o} now={now} me={w.address} />}
           {o.status === 4 && (
             <Card tone="bg-lilac">
               <span aria-hidden="true" className="wiggle mb-4 inline-block text-[44px]">✦</span>
-              <h2 className="text-[24px] font-black">Settled</h2>
+              <h2 className="text-[24px] font-medium">Settled</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-soft">
                 The seller received {fmt6(o.usdcAmount)} USDC plus the {fmt6(o.deposit)} USDC deposit for a NOID payment Base checked itself.
               </p>
@@ -408,7 +408,7 @@ export function OrderPage({ id }: { id: bigint }) {
           )}
           {o.status === 5 && (
             <Card tone="bg-rose">
-              <h2 className="text-[24px] font-black">Refunded</h2>
+              <h2 className="text-[24px] font-medium">Refunded</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-soft">The buyer took the {fmt6(o.usdcAmount)} USDC back after the deadline.</p>
             </Card>
           )}

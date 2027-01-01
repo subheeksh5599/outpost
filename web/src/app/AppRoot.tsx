@@ -4,7 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { formatEther } from "viem";
 import { CHAIN_ID, DEPLOYED, ETH_FAUCET, USDC_FAUCET, addrUrl } from "./config";
 import { connectWallet, disconnectWallet, restoreWallet, switchChain, useTxLog, useWallet, type TxEntry } from "./chain";
-import { useBalances } from "./hooks";
+import { useBalances, useNoidTip, useStoreTip } from "./hooks";
 import { fmt6, short } from "./noid";
 import { Link, usePath } from "./router";
 import { TxLink } from "./ui";
@@ -55,7 +55,7 @@ function WalletButton() {
       </button>
       {open && (
         <div className="drop-in card absolute right-0 top-14 z-50 w-[300px] p-5">
-          <div className="text-[13px] font-bold text-muted">Connected</div>
+          <div className="text-[13px] font-normal text-muted">Connected</div>
           <a href={addrUrl(w.address)} target="_blank" rel="noreferrer" className="data mt-1 block break-all text-[13px] text-ink hover:text-accent">
             {w.address}
           </a>
@@ -65,21 +65,21 @@ function WalletButton() {
             </button>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="rounded-[18px] bg-bg p-3">
-                <div className="text-[12px] font-bold text-muted">ETH</div>
-                <div className="num text-[17px] font-black" data-testid="eth-balance">
+              <div className="rounded-[12px] bg-bg p-3">
+                <div className="text-[12px] font-normal text-muted">ETH</div>
+                <div className="num text-[17px] font-medium" data-testid="eth-balance">
                   {bal ? Number(formatEther(bal.eth)).toFixed(4) : "·"}
                 </div>
               </div>
-              <div className="rounded-[18px] bg-bg p-3">
-                <div className="text-[12px] font-bold text-muted">USDC</div>
-                <div className="num text-[17px] font-black" data-testid="usdc-balance">
+              <div className="rounded-[12px] bg-bg p-3">
+                <div className="text-[12px] font-normal text-muted">USDC</div>
+                <div className="num text-[17px] font-medium" data-testid="usdc-balance">
                   {bal ? fmt6(bal.usdc) : "·"}
                 </div>
               </div>
             </div>
           )}
-          <div className="mt-4 flex flex-wrap gap-2 text-[13px] font-bold">
+          <div className="mt-4 flex flex-wrap gap-2 text-[13px] font-normal">
             <a href={USDC_FAUCET} target="_blank" rel="noreferrer" className="rounded-full bg-accent-soft px-3 py-1.5 text-accent hover:bg-lilac">
               USDC faucet
             </a>
@@ -93,7 +93,7 @@ function WalletButton() {
               disconnectWallet();
               setOpen(false);
             }}
-            className="mt-4 text-[13px] font-bold text-muted hover:text-ink"
+            className="mt-4 text-[13px] font-normal text-muted hover:text-ink"
           >
             Disconnect
           </button>
@@ -137,17 +137,17 @@ function TxDock() {
       {open && (
         <div className="drop-in card max-h-[60vh] w-[380px] max-w-full overflow-y-auto p-4">
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="text-[15px] font-black">Transactions</span>
-            <button type="button" onClick={() => setOpen(false)} className="rounded-full px-2 text-[13px] font-bold text-muted hover:text-ink">
+            <span className="text-[15px] font-medium">Transactions</span>
+            <button type="button" onClick={() => setOpen(false)} className="rounded-full px-2 text-[13px] font-normal text-muted hover:text-ink">
               Hide
             </button>
           </div>
           <ul className="flex flex-col gap-2">
             {log.map((t) => (
-              <li key={t.id} className="drop-in rounded-[18px] bg-bg p-3" data-status={t.status}>
+              <li key={t.id} className="drop-in rounded-[12px] bg-bg p-3" data-status={t.status}>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[14px] font-black">{t.label}</span>
-                  <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-black ${txTone[t.status]}`}>
+                  <span className="text-[14px] font-medium">{t.label}</span>
+                  <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${txTone[t.status]}`}>
                     {(t.status === "checking" || t.status === "signing" || t.status === "pending") && (
                       <span className="spin h-3 w-3 rounded-full border-2 border-current border-r-transparent" />
                     )}
@@ -162,7 +162,7 @@ function TxDock() {
                         {t.block != null && <span className="ml-2">block {t.block.toString()}</span>}
                       </span>
                     )}
-                    {t.reason && <span className="font-bold text-[#8a2457] [overflow-wrap:anywhere]">{t.reason}</span>}
+                    {t.reason && <span className="font-normal text-[#8a2457] [overflow-wrap:anywhere]">{t.reason}</span>}
                   </div>
                 )}
               </li>
@@ -181,13 +181,11 @@ function TxDock() {
 function NotDeployed() {
   return (
     <div className="ga card relative mb-8 overflow-hidden p-6 md:p-7" data-testid="not-deployed">
-      <span aria-hidden="true" className="blob absolute -right-6 -top-10 h-36 w-36 rounded-full bg-butter" />
-      <span aria-hidden="true" className="blob absolute -bottom-12 right-24 h-24 w-24 rounded-full bg-peach" style={{ animationDelay: "-3s" }} />
       <div className="relative flex flex-col gap-2 md:max-w-[70%]">
-        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-butter px-3 py-1.5 text-[13px] font-black text-[#7a5b00]">
+        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-butter px-3 py-1.5 text-[13px] font-medium text-[#7a5b00]">
           <span className="h-2 w-2 rounded-full border-2 border-current" /> Contracts not deployed yet
         </span>
-        <h2 className="text-[24px] font-black tracking-[-0.01em]">The order book is not on Base Sepolia yet.</h2>
+        <h2 className="text-[24px] font-medium tracking-[-0.01em]">The order book is not on Base Sepolia yet.</h2>
         <p className="text-[15px] leading-relaxed text-soft">
           Orders, reservations, claims and the header relay appear here once the contracts are deployed. Your wallet, balances, the Parano1d chain
           tip and payment lookups already read live.
@@ -199,22 +197,37 @@ function NotDeployed() {
 
 function TestNotice() {
   return (
-    <div className="mb-8 rounded-[24px] bg-butter px-5 py-4 text-[15px] leading-relaxed text-ink" role="note" data-testid="test-notice">
-      <strong className="font-black">Test version.</strong> USDC here is free test money with no value, but NOID is real. You can open orders,
-      reserve and refund. Claims also need fresh Parano1d headers on Base, which are posted by hand for now.{" "}
-      <strong className="font-black">Do not send real NOID to fill an order.</strong>
-    </div>
+    <p className="mb-9 max-w-[86ch] border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-soft" role="note" data-testid="test-notice">
+      <strong className="font-medium text-ink">Test version.</strong> USDC here is free test money, but NOID is real. You can open orders, reserve and
+      refund. Claims also need fresh Parano1d headers on Base, which are posted by hand for now.{" "}
+      <strong className="font-medium text-ink">Do not send real NOID to fill an order.</strong>
+    </p>
   );
 }
 
-function Shapes() {
+function Logo({ className = "" }: { className?: string }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <span className="float-a absolute left-[4%] top-[22%] h-20 w-20 rounded-[26px] bg-lilac/60" style={{ ["--r" as string]: "14deg" }} />
-      <span className="float-b absolute right-[6%] top-[38%] h-14 w-14 rounded-full bg-peach/70" />
-      <span className="float-c absolute bottom-[10%] left-[10%] h-12 w-12 rounded-[16px] bg-mint/70" style={{ ["--r" as string]: "-12deg" }} />
-      <span className="float-a absolute bottom-[18%] right-[14%] h-24 w-24 rounded-full bg-sky/60" />
-      <span className="float-b absolute left-[46%] top-[12%] h-8 w-8 rounded-[10px] bg-butter" style={{ ["--r" as string]: "20deg" }} />
+    <a href="/" className={`flex items-center gap-2.5 ${className}`} aria-label="OutPost home">
+      <span aria-hidden="true" className="h-[25px] w-[35px] bg-current [mask:url(/mark.webp)_center/contain_no-repeat]" />
+      <span className="text-[19px] font-medium tracking-[-0.03em]">OutPost</span>
+    </a>
+  );
+}
+
+/** How far the headers on Base are behind Parano1d, always in view. */
+function ChainStatus() {
+  const { data: tip } = useStoreTip();
+  const { data: noid } = useNoidTip();
+  const row = (k: string, v: string) => (
+    <div className="flex justify-between">
+      <span className="text-moon/70">{k}</span>
+      <span className="num">{v}</span>
+    </div>
+  );
+  return (
+    <div className="grid gap-2 text-[14px]">
+      {row("Parano1d block", noid ? noid.tip_height.toLocaleString("en-US") : "·")}
+      {row("Copied to Base", tip ? Number(tip.height).toLocaleString("en-US") : "·")}
     </div>
   );
 }
@@ -224,14 +237,6 @@ export default function AppRoot() {
   useEffect(() => {
     restoreWallet();
   }, []);
-  const header = useRef<HTMLElement>(null);
-  useGSAP(
-    () => {
-      gsap.from(".hdr", { y: -40, scale: 0.9, duration: 0.9, ease: "back.out(1.8)", clearProps: "transform" });
-    },
-    { scope: header },
-  );
-
   const orderMatch = path.match(/^\/app\/order\/(\d+)\/?$/);
   let page;
   if (orderMatch) page = <OrderPage id={BigInt(orderMatch[1])} />;
@@ -241,52 +246,45 @@ export default function AppRoot() {
 
   const active = (href: string) => (href === "/app" ? path === "/app" || path === "/app/" || !!orderMatch : path.startsWith(href));
 
+  const go = (label: string, href: string, cls: string, on: string, off: string) => (
+    <Link key={href} to={href} className={`${cls} ${active(href) ? on : off}`}>
+      {label}
+    </Link>
+  );
+
   return (
-    <>
-      <Shapes />
-      <header ref={header} className="sticky top-0 z-40 px-3 pt-3">
-        <div className="hdr mx-auto flex h-16 max-w-[1220px] items-center justify-between gap-3 rounded-full bg-paper/85 px-3 pl-4 shadow-[0_16px_40px_-20px_rgba(50,30,140,0.35)] backdrop-blur-xl md:px-4 md:pl-5">
-          <a href="/" className="group flex items-center gap-2.5" aria-label="OutPost home">
-            <img
-              src="/logo-96.webp"
-              alt=""
-              width={34}
-              height={34}
-              className="h-[34px] w-[34px] rounded-xl transition-transform duration-500 ease-[cubic-bezier(0.34,1.8,0.5,1)] group-hover:-rotate-12 group-hover:scale-110"
-            />
-            <span className="text-[19px] font-black tracking-[-0.02em]">OutPost</span>
-          </a>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="App">
-            {nav.map(([label, href]) => (
-              <Link
-                key={href}
-                to={href}
-                className={`rounded-full px-4 py-2 text-[15px] font-bold transition-colors ${active(href) ? "bg-accent text-white" : "text-soft hover:bg-accent-soft hover:text-accent"}`}
-              >
-                {label}
-              </Link>
-            ))}
+    <div className="min-h-[100svh] md:grid md:grid-cols-[264px_1fr]">
+      <aside className="sticky top-0 hidden h-[100svh] flex-col overflow-hidden bg-night text-moon md:flex">
+        <img src="/scene/rail.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="relative flex h-full flex-col p-5">
+          <Logo className="px-2 pt-2" />
+          <nav className="mt-10 grid gap-1" aria-label="App">
+            {nav.map(([l, h]) => go(l, h, "rounded-[10px] px-3 py-2.5 text-[16px] transition-colors", "bg-white/15 text-white", "text-moon/75 hover:bg-white/8 hover:text-white"))}
           </nav>
-          <WalletButton />
+          <div className="mt-auto rounded-[14px] bg-night/75 p-4 backdrop-blur-md">
+            <ChainStatus />
+          </div>
         </div>
-        <nav className="mx-auto mt-2 flex max-w-[1220px] gap-1 overflow-x-auto rounded-full bg-paper/85 p-1.5 backdrop-blur-xl md:hidden" aria-label="App">
-          {nav.map(([label, href]) => (
-            <Link
-              key={href}
-              to={href}
-              className={`flex-1 whitespace-nowrap rounded-full px-3 py-2 text-center text-[14px] font-bold ${active(href) ? "bg-accent text-white" : "text-soft"}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </header>
-      <main className="shell overflow-x-clip pb-32 pt-8 md:pt-12">
-        {!DEPLOYED && <NotDeployed />}
-        <TestNotice />
-        <div key={orderMatch ? "order" : path}>{page}</div>
-      </main>
+      </aside>
+      <div className="min-w-0">
+        <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-lg">
+          <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between gap-3 px-5 md:justify-end md:px-10">
+            <Logo className="md:hidden" />
+            <WalletButton />
+          </div>
+          <nav className="flex gap-1 overflow-x-auto px-4 pb-3 md:hidden" aria-label="App">
+            {nav.map(([l, h]) => go(l, h, "flex-1 whitespace-nowrap rounded-[10px] px-3 py-2 text-center text-[15px]", "bg-ink text-paper", "text-soft"))}
+          </nav>
+        </header>
+        <main className="mx-auto max-w-[1240px] overflow-x-clip px-5 pb-32 pt-4 md:px-10">
+          {!DEPLOYED && <NotDeployed />}
+          <div key={orderMatch ? "order" : path}>{page}</div>
+          <div className="mt-14">
+            <TestNotice />
+          </div>
+        </main>
+      </div>
       <TxDock />
-    </>
+    </div>
   );
 }

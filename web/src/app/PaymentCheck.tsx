@@ -36,10 +36,10 @@ function CheckRow({ c }: { c: Check }) {
   const tone = { pass: "bg-mint text-leaf", fail: "bg-rose text-[#8a2457]", wait: "bg-butter text-[#7a5b00]", info: "bg-accent-soft text-accent" }[c.state];
   const mark = { pass: "✓", fail: "✕", wait: "…", info: "i" }[c.state];
   return (
-    <li className="drop-in flex gap-3 rounded-[18px] bg-bg p-3">
-      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[10px] text-[13px] font-black ${tone}`}>{mark}</span>
+    <li className="drop-in flex gap-3 rounded-[12px] bg-bg p-3">
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[10px] text-[13px] font-medium ${tone}`}>{mark}</span>
       <div className="min-w-0">
-        <div className="text-[14px] font-black">{c.label}</div>
+        <div className="text-[14px] font-medium">{c.label}</div>
         {c.detail && <div className="mt-0.5 text-[13px] leading-relaxed text-soft [overflow-wrap:anywhere]">{c.detail}</div>}
       </div>
     </li>
@@ -228,7 +228,7 @@ export function PaymentCheck({
   const r = data?.receipt;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-1 rounded-full bg-bg p-1 text-[14px] font-bold">
+      <div className="flex gap-1 rounded-full bg-bg p-1 text-[14px] font-normal">
         {(["txid", "hex"] as const).map((m) => (
           <button
             key={m}
@@ -238,7 +238,7 @@ export function PaymentCheck({
               setData(null);
               setErr(null);
             }}
-            className={`flex-1 rounded-full px-3 py-2 ${mode === m ? "bg-paper text-accent shadow-[0_6px_16px_-10px_rgba(50,30,140,0.5)]" : "text-muted"}`}
+            className={`flex-1 rounded-full px-3 py-2 ${mode === m ? "bg-paper text-accent" : "text-muted"}`}
           >
             {m === "txid" ? "NOID txid" : "Receipt hex"}
           </button>
@@ -255,9 +255,9 @@ export function PaymentCheck({
         {mode === "txid" ? "Fetch receipt and check" : "Check receipt"}
       </ActionButton>
       {r && (
-        <div className="drop-in rounded-[22px] bg-bg p-4 text-[14px]">
+        <div className="drop-in rounded-[16px] bg-bg p-4 text-[14px]">
           <div className="flex items-center justify-between">
-            <span className="font-black">Outputs</span>
+            <span className="font-medium">Outputs</span>
             <span className="text-muted">
               block {r.height.toLocaleString("en-US")} · {new Date(r.confirmed_unix * 1000).toLocaleString("en-GB")}
             </span>
@@ -268,7 +268,7 @@ export function PaymentCheck({
                 <span className="data min-w-0 truncate text-[13px] text-soft" title={o.address}>
                   {short(o.address, 12, 8)}
                 </span>
-                <span className="num shrink-0 font-black">{fmt6(BigInt(o.amount_micronoid), 6)} NOID</span>
+                <span className="num shrink-0 font-medium">{fmt6(BigInt(o.amount_micronoid), 6)} NOID</span>
               </li>
             ))}
           </ul>

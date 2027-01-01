@@ -12,7 +12,7 @@ export function useEntrance(dep: unknown = null) {
     () => {
       const els = gsap.utils.toArray<HTMLElement>(".ga");
       if (!els.length) return;
-      gsap.from(els, { y: 46, scale: 0.94, duration: 0.9, ease: "back.out(1.7)", stagger: 0.07, clearProps: "transform" });
+      gsap.from(els, { y: 18, duration: 0.9, ease: "power3.out", stagger: 0.07, clearProps: "transform" });
     },
     { scope: ref, dependencies: [dep] },
   );
@@ -32,28 +32,22 @@ export function StatusChip({ status }: { status: number }) {
   const name = STATUS[status] ?? "None";
   const live = name === "Open" || name === "Reserved" || name === "Claimed";
   return (
-    <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-black ${statusTone[name]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1 text-[13px] ${statusTone[name]}`}>
       {live ? <span className="live-dot" /> : <span className="h-2 w-2 rounded-full bg-current opacity-60" />}
       {name}
     </span>
   );
 }
 
-export function Card({ children, className = "", tone }: { children: ReactNode; className?: string; tone?: string }) {
-  return (
-    <div className={`ga card relative overflow-hidden p-6 md:p-7 ${className}`}>
-      {tone && <span aria-hidden="true" className={`blob absolute -right-10 -top-10 h-32 w-32 rounded-full ${tone} opacity-70`} />}
-      <div className="relative">{children}</div>
-    </div>
-  );
+export function Card({ children, className = "" }: { children: ReactNode; className?: string; tone?: string }) {
+  return <div className={`ga card p-6 md:p-7 ${className}`}>{children}</div>;
 }
 
-export function Empty({ title, children, tone = "bg-lilac" }: { title: string; children?: ReactNode; tone?: string }) {
+export function Empty({ title, children }: { title: string; children?: ReactNode; tone?: string }) {
   return (
-    <div className="ga card relative flex flex-col items-center overflow-hidden px-6 py-14 text-center">
-      <span aria-hidden="true" className={`float-a mb-6 h-16 w-16 rounded-[22px] ${tone}`} style={{ ["--r" as string]: "10deg" }} />
-      <h3 className="text-[22px] font-black tracking-[-0.01em]">{title}</h3>
-      {children && <div className="mt-3 max-w-[460px] text-[15px] leading-relaxed text-soft">{children}</div>}
+    <div className="ga card px-6 py-12 md:px-9">
+      <h3 className="text-[22px] font-medium tracking-[-0.03em]">{title}</h3>
+      {children && <div className="mt-2 max-w-[460px] text-[16px] leading-relaxed text-soft">{children}</div>}
     </div>
   );
 }
@@ -61,8 +55,8 @@ export function Empty({ title, children, tone = "bg-lilac" }: { title: string; c
 export function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-line py-3 last:border-0">
-      <span className="shrink-0 text-[14px] font-bold text-muted">{k}</span>
-      <span className="min-w-0 text-right text-[15px] font-bold [overflow-wrap:anywhere]">{children}</span>
+      <span className="shrink-0 text-[14px] font-normal text-muted">{k}</span>
+      <span className="min-w-0 text-right text-[15px] font-normal [overflow-wrap:anywhere]">{children}</span>
     </div>
   );
 }
@@ -79,7 +73,7 @@ export function AddrLink({ a, you }: { a: string; you?: boolean }) {
   return (
     <a href={addrUrl(a)} target="_blank" rel="noreferrer" className="data text-ink underline decoration-line-strong underline-offset-4 hover:text-accent">
       {short(a)}
-      {you && <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-0.5 font-sans text-[12px] font-black text-accent">you</span>}
+      {you && <span className="ml-1.5 rounded-full bg-accent-soft px-2 py-0.5 font-sans text-[12px] font-medium text-accent">you</span>}
     </a>
   );
 }
@@ -172,7 +166,7 @@ export function CountdownRing({ start, end, now, size = 88 }: { start: number; e
           style={{ transition: "stroke-dashoffset 1s linear" }}
         />
       </svg>
-      <span className="num absolute inset-0 flex items-center justify-center text-[13px] font-black">{left > 0 ? fmtDuration(left) : "open"}</span>
+      <span className="num absolute inset-0 flex items-center justify-center text-[13px] font-medium">{left > 0 ? fmtDuration(left) : "open"}</span>
     </div>
   );
 }
@@ -183,12 +177,12 @@ export function Step({ n, title, state, children }: { n: number; title: string; 
   const badge =
     state === "done" ? "bg-mint text-leaf" : state === "now" ? "bg-accent text-white" : state === "fail" ? "bg-rose text-[#9a2a60]" : "bg-accent-soft text-muted";
   return (
-    <li className={`flex gap-4 rounded-[22px] p-3 transition-colors ${state === "now" ? "bg-bg" : ""}`}>
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[13px] text-[15px] font-black ${badge} ${state === "now" ? "pop" : ""}`}>
+    <li className={`flex gap-4 rounded-[16px] p-3 transition-colors ${state === "now" ? "bg-bg" : ""}`}>
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[9px] text-[15px] font-medium ${badge} ${state === "now" ? "pop" : ""}`}>
         {state === "done" ? "✓" : state === "fail" ? "!" : n}
       </span>
       <div className="min-w-0 pt-1">
-        <div className="text-[15px] font-black">{title}</div>
+        <div className="text-[15px] font-medium">{title}</div>
         {children && <div className="mt-1 text-[14px] leading-relaxed text-soft">{children}</div>}
       </div>
     </li>
@@ -202,21 +196,21 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
     bad: "bg-rose/60 text-[#8a2457]",
     good: "bg-mint/70 text-leaf",
   }[tone];
-  return <div className={`rounded-[18px] px-4 py-3 text-[14px] font-semibold leading-relaxed [overflow-wrap:anywhere] ${c}`}>{children}</div>;
+  return <div className={`rounded-[12px] px-4 py-3 text-[14px] font-normal leading-relaxed [overflow-wrap:anywhere] ${c}`}>{children}</div>;
 }
 
 export function Field({ label, hint, children, error }: { label: string; hint?: ReactNode; children: ReactNode; error?: string | null }) {
   return (
     <label className="block">
-      <span className="text-[14px] font-black">{label}</span>
+      <span className="text-[14px] font-medium">{label}</span>
       <div className="mt-2">{children}</div>
-      {error ? <span className="mt-1.5 block text-[13px] font-bold text-[#b0306a]">{error}</span> : hint ? <span className="mt-1.5 block text-[13px] text-muted">{hint}</span> : null}
+      {error ? <span className="mt-1.5 block text-[13px] font-normal text-[#b0306a]">{error}</span> : hint ? <span className="mt-1.5 block text-[13px] text-muted">{hint}</span> : null}
     </label>
   );
 }
 
 export const inputCls =
-  "w-full rounded-[18px] border-2 border-transparent bg-bg px-4 py-3.5 text-[16px] font-bold text-ink outline-none transition-[border-color,box-shadow] placeholder:font-semibold placeholder:text-muted/70 focus:border-accent/50 focus:shadow-[0_0_0_5px_rgb(91_61_245/0.1)]";
+  "w-full rounded-[12px] border border-line-strong bg-white px-4 py-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-accent focus:shadow-[0_0_0_4px_rgb(45_79_208/0.12)]";
 
 /** Button that shows a spinner while its async action runs. */
 export function ActionButton({
