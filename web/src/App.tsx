@@ -7,19 +7,14 @@ import { Hero } from "./components/Hero";
 import { LiveBand, Marquee } from "./components/LiveBand";
 import { Market } from "./components/Market";
 import { Mechanism } from "./components/Mechanism";
-import { Checks } from "./components/Checks";
-import { Chain } from "./components/Chain";
+import { Chain, Checks } from "./components/Checks";
 import { Closer, Footer, Quantum, Status, Trust } from "./components/Sections";
-import { Blobs, CursorGlow } from "./components/Playful";
 
 gsap.registerPlugin(ScrollTrigger, MotionPathPlugin, useGSAP);
 
 export default function App() {
   return (
     <>
-      <Blobs />
-      <CursorGlow />
-      <div className="grain" aria-hidden="true" />
       <Header />
       <main>
         <Hero />

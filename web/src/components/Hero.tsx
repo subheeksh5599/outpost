@@ -1,130 +1,98 @@
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Starfield } from "./Starfield";
-import { Arrow, Magnetic } from "./Magnetic";
+import { Scene3D } from "./Scene3D";
+import { Arrow, Magnetic } from "./UI";
 
-const line1 = ["NOID", "payments,"];
-const line2 = ["verified", "on", "Base."];
-
-function Floaty({ className, delay, rot, children }: { className: string; delay: number; rot: number; children: ReactNode }) {
-  return (
-    <div className={`floaty absolute hidden md:block ${className}`}>
-      <div className="bob" style={{ animationDelay: `${delay}s`, ["--r" as string]: `${rot}deg` }}>
-        {children}
-      </div>
-    </div>
-  );
-}
+const words = [
+  ["NOID", ""],
+  ["payments,", ""],
+  ["verified", "br"],
+  ["on", ""],
+  ["Base.", "grad"],
+] as const;
 
 export function Hero() {
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
     () => {
-      const tl = gsap.timeline({ defaults: { ease: "back.out(2.2)" } });
-      tl.from(".hero-word", { yPercent: 120, rotation: () => gsap.utils.random(-14, 14), duration: 1.1, stagger: 0.09 })
-        .from(".hero-sub", { y: 30, duration: 1, ease: "expo.out" }, "-=0.7")
-        .from(".hero-cta", { scale: 0.4, duration: 0.9, stagger: 0.1, ease: "elastic.out(1, 0.5)" }, "-=0.7")
-        .from(".floaty", { scale: 0, rotation: -40, duration: 1.2, stagger: 0.12, ease: "elastic.out(1, 0.45)" }, "-=1")
-        .from(".hero-art", { scale: 1.15, duration: 2.4, ease: "power2.out" }, 0);
+      const tl = gsap.timeline({ defaults: { ease: "back.out(2)" } });
+      tl.from(".hw", { yPercent: 110, rotation: () => gsap.utils.random(-12, 12), duration: 1.1, stagger: 0.08 })
+        .from(".hero-sub", { y: 24, opacity: 0.3, duration: 1, ease: "expo.out" }, "-=0.7")
+        .from(".hero-cta", { scale: 0.5, duration: 1, stagger: 0.1, ease: "elastic.out(1, 0.5)" }, "-=0.7")
+        .from(".hero-pill", { scale: 0, rotation: -30, duration: 1.2, stagger: 0.12, ease: "elastic.out(1, 0.45)" }, "-=1")
+        .from(".hero-3d", { scale: 0.8, y: 40, duration: 1.8, ease: "elastic.out(1, 0.6)" }, 0.1);
 
-      gsap.utils.toArray<HTMLElement>(".hero-word").forEach((w) => {
+      gsap.utils.toArray<HTMLElement>(".hw").forEach((w) => {
         w.addEventListener("pointerenter", () => {
-          gsap.killTweensOf(w, "rotation,scale");
+          gsap.killTweensOf(w, "rotation,scale,y");
           gsap
             .timeline()
-            .to(w, { rotation: gsap.utils.random(-9, 9), scale: 1.08, duration: 0.18, ease: "power2.out" })
-            .to(w, { rotation: 0, scale: 1, duration: 0.9, ease: "elastic.out(1.2, 0.3)" });
+            .to(w, { rotation: gsap.utils.random(-8, 8), scale: 1.1, y: -8, duration: 0.18, ease: "power2.out" })
+            .to(w, { rotation: 0, scale: 1, y: 0, duration: 1, ease: "elastic.out(1.2, 0.3)" });
         });
-      });
-
-      gsap.to(".hero-art", {
-        yPercent: 14,
-        scale: 1.06,
-        ease: "none",
-        scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: true },
-      });
-      gsap.to(".floaty", {
-        y: (i: number) => -120 - i * 60,
-        ease: "none",
-        scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: true },
-      });
-      gsap.to(".hero-copy", {
-        y: -90,
-        ease: "none",
-        scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: true },
       });
     },
     { scope: root },
   );
 
   return (
-    <section id="top" ref={root} className="relative isolate flex min-h-[100svh] items-end overflow-hidden pb-24 pt-40 md:items-center md:pb-0">
-      <div className="absolute inset-y-0 right-0 -z-20 w-full md:w-[66%] [mask-image:linear-gradient(90deg,transparent_0%,black_30%)]">
-        <picture>
-          <source srcSet="/cover.webp" type="image/webp" />
-          <img src="/cover.png" alt="" className="hero-art h-full w-full object-cover object-[40%_50%] opacity-35 md:opacity-95" />
-        </picture>
-      </div>
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(90%_80%_at_10%_62%,rgba(6,9,20,0.92)_18%,rgba(6,9,20,0.45)_52%,rgba(6,9,20,0)_100%)]" />
-      <div className="absolute inset-0 -z-10 opacity-70 mix-blend-screen">
-        <Starfield />
-      </div>
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-48 bg-gradient-to-b from-transparent to-bg" />
+    <section id="top" ref={root} className="relative isolate overflow-hidden pb-20 pt-32 md:pt-36">
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-b from-transparent to-bg" />
+      <div className="absolute inset-0 -z-20 bg-[radial-gradient(60%_60%_at_80%_30%,#e6dcff_0%,transparent_70%),radial-gradient(50%_50%_at_15%_80%,#ffe1d3_0%,transparent_70%),radial-gradient(40%_40%_at_60%_90%,#d4f5e7_0%,transparent_70%)]" />
 
-      <Floaty className="right-[34%] top-[22%]" delay={0} rot={-6}>
-        <span className="chip text-[14px] font-medium text-text shadow-[0_10px_40px_rgba(70,200,255,0.25)]">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-text text-[10px] font-bold text-bg">N</span>
-          A NOID payment
-        </span>
-      </Floaty>
-      <Floaty className="right-[7%] top-[18%]" delay={-1.6} rot={5}>
-        <span className="chip text-[14px] font-medium text-text shadow-[0_10px_40px_rgba(255,122,217,0.25)]">
-          <span className="h-2.5 w-2.5 rounded-full bg-pink" />
-          18 blocks deep
-        </span>
-      </Floaty>
-      <Floaty className="bottom-[18%] right-[12%]" delay={-3.1} rot={-4}>
-        <span className="chip text-[14px] font-medium text-text shadow-[0_10px_40px_rgba(198,255,107,0.22)]">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-lime text-[12px] font-bold text-bg">$</span>
-          USDC released
-        </span>
-      </Floaty>
-
-      <div className="hero-copy shell">
-        <h1 className="display max-w-[15ch] text-[clamp(3.2rem,6.8vw,6.4rem)] font-extrabold leading-[0.95] tracking-[-0.045em]">
-          <span className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
-            {line1.map((w) => (
-              <span key={w} className="hero-word mr-[0.22em] inline-block cursor-default">
-                {w}
+      <div className="shell grid items-center gap-6 lg:grid-cols-[1.15fr_1fr]">
+        <div className="relative z-10">
+          <h1 className="text-[clamp(3rem,5.4vw,5.5rem)] font-black leading-[0.98] tracking-[-0.035em]">
+            {words.map(([w, kind]) => (
+              <span key={w}>
+                {kind === "br" && <br />}
+                <span className="inline-block overflow-hidden pb-[0.1em] align-bottom">
+                  <span
+                    className={`hw mr-[0.2em] inline-block cursor-default ${
+                      kind === "grad" ? "bg-gradient-to-r from-[#5b3df5] via-[#b04ae0] to-[#ff6fae] bg-clip-text text-transparent" : ""
+                    }`}
+                  >
+                    {w}
+                  </span>
+                </span>
               </span>
             ))}
-          </span>
-          <span className="-mb-[0.16em] block overflow-hidden pb-[0.16em]">
-            {line2.map((w) => (
-              <span
-                key={w}
-                className={`hero-word mr-[0.22em] inline-block cursor-default ${
-                  w === "Base." ? "bg-gradient-to-r from-accent via-violet to-pink bg-clip-text text-transparent" : ""
-                }`}
-              >
-                {w}
+          </h1>
+          <p className="hero-sub lede mt-7 max-w-[540px] md:text-[1.22rem]">
+            A Base contract that follows Parano1d's block headers and checks payment receipts itself. USDC buys NOID with no
+            custodian, no wrapped token and no admin key.
+          </p>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <Magnetic href="#mechanism" className="hero-cta btn btn-primary">
+              See the mechanism <Arrow down />
+            </Magnetic>
+            <Magnetic href="#chain" className="hero-cta btn btn-soft">
+              <span className="live-dot" /> Watch the chain live
+            </Magnetic>
+          </div>
+        </div>
+
+        <div className="relative">
+          <Scene3D className="hero-3d relative aspect-[1/1] w-full cursor-pointer [mask-image:radial-gradient(closest-side,black_78%,transparent)]" />
+          <div className="pointer-events-none absolute inset-0 hidden md:block">
+            <span className="hero-pill absolute left-[2%] top-[58%]">
+              <span className="pill float-a text-[14px]" style={{ ["--r" as string]: "-4deg" }}>
+                <span className="h-3 w-3 rounded-full bg-peach shadow-inner" /> A NOID payment
               </span>
-            ))}
-          </span>
-        </h1>
-        <p className="hero-sub lede mt-8 max-w-[560px] md:text-[1.2rem]">
-          A Base contract that follows Parano1d's block headers and checks payment receipts itself. USDC buys NOID with no
-          custodian, no wrapped token and no admin key.
-        </p>
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Magnetic href="#mechanism" className="hero-cta btn btn-primary">
-            See the mechanism <Arrow down />
-          </Magnetic>
-          <Magnetic href="#chain" className="hero-cta btn btn-ghost bg-bg/30 backdrop-blur-sm">
-            Watch the chain live
-          </Magnetic>
+            </span>
+            <span className="hero-pill absolute right-[4%] top-[10%]">
+              <span className="pill float-b text-[14px]" style={{ ["--r" as string]: "5deg" }}>
+                <span className="h-3 w-3 rounded-full bg-lilac" /> 18 blocks deep
+              </span>
+            </span>
+            <span className="hero-pill absolute bottom-[6%] right-[10%]">
+              <span className="pill float-c text-[14px]" style={{ ["--r" as string]: "-3deg" }}>
+                <span className="h-3 w-3 rounded-full bg-mint" /> USDC released
+              </span>
+            </span>
+          </div>
         </div>
       </div>
     </section>
