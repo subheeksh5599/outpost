@@ -94,10 +94,10 @@ def main():
             f"{sp}{{",
             f"{sp}    let ab := xor(s0, s1)",
             f"{sp}    let cd := xor(s2, s3)",
-            f"{sp}    let u := mulC4(ab)",
-            f"{sp}    let w := mulC4(cd)",
-            f"{sp}    let q := mulC2(s3)",
-            f"{sp}    let pq := xor(mulC2(s1), q)",
+            f"{sp}    let u := gmul(ab, {h(C4)})",
+            f"{sp}    let w := gmul(cd, {h(C4)})",
+            f"{sp}    let q := gmul(s3, {h(C2)})",
+            f"{sp}    let pq := xor(gmul(s1, {h(C2)}), q)",
             f"{sp}    let up := xor(u, xor(pq, q))",
             f"{sp}    s1 := xor(up, cd)",
             f"{sp}    s0 := xor(xor(ab, cd), xor(u, pq))",
@@ -111,26 +111,40 @@ def main():
     sp = " " * ind
     body.append(f"{sp}// initial full MDS")
     body += full_mds_lines(ind)
+    # Partial-round constants are tower elements 0..7, so the flat constant is
+    # bit0 * flat(1) + bit1 * flat(2) + bit2 * flat(4); they are packed 3 bits per round.
+    P_START = m.F_ROUNDS // 2
+    assert f.to_flat(1) == 1
+    codes = 0
+    for k in range(m.P_ROUNDS):
+        rt = p.rc_tower[0][P_START + k]
+        assert 0 <= rt < 8
+        assert p.rc[0][P_START + k] == (rt & 1) ^ (C2 if rt & 2 else 0) ^ (C4 if rt & 4 else 0)
+        codes |= rt << (3 * k)
     for r in range(m.N_ROUNDS):
         full = r < m.F_ROUNDS // 2 or r >= m.F_ROUNDS // 2 + m.P_ROUNDS
-        body.append(f"{sp}// round {r} ({'full' if full else 'partial'})")
-        if full:
-            for i in range(4):
-                rc = p.rc[i][r]
-                arg = f"xor(s{i}, {h(rc)})" if rc else f"s{i}"
-                body.append(f"{sp}s{i} := sbox({arg})")
-            body += full_mds_lines(ind)
-        else:
-            rc = p.rc[0][r]
-            arg = f"xor(s0, {h(rc)})" if rc else "s0"
-            body.append(f"{sp}s0 := sbox({arg})")
-            body.append(f"{sp}{{")
+        if r == P_START:
+            body.append(f"{sp}// rounds {P_START}..{P_START + m.P_ROUNDS - 1} (partial)")
+            body.append(f"{sp}for {{ let zk := 0 }} lt(zk, {m.P_ROUNDS}) {{ zk := add(zk, 1) }} {{")
+            body.append(f"{sp}    let zc := and(shr(mul(3, zk), {h(codes, 64)}), 7)")
+            body.append(
+                f"{sp}    let zrc := xor(and(zc, 1), xor(mul(and(shr(1, zc), 1), {h(C2)}), mul(shr(2, zc), {h(C4)})))"
+            )
+            body.append(f"{sp}    s0 := sbox(xor(s0, zrc))")
             body.append(f"{sp}    let t := xor(xor(s0, s1), xor(s2, s3))")
             body.append(
-                f"{sp}    s0 := xor(t, mulP0(s0)) s1 := xor(t, mulP1(s1)) "
-                f"s2 := xor(t, mulP2(s2)) s3 := xor(t, mulP3(s3))"
+                f"{sp}    s0 := xor(t, gmul(s0, {h(PD[0])})) s1 := xor(t, gmul(s1, {h(PD[1])})) "
+                f"s2 := xor(t, gmul(s2, {h(PD[2])})) s3 := xor(t, gmul(s3, {h(PD[3])}))"
             )
             body.append(f"{sp}}}")
+        if not full:
+            continue
+        body.append(f"{sp}// round {r} (full)")
+        for i in range(4):
+            rc = p.rc[i][r]
+            arg = f"xor(s{i}, {h(rc)})" if rc else f"s{i}"
+            body.append(f"{sp}s{i} := sbox({arg})")
+        body += full_mds_lines(ind)
 
     MASK = h((1 << 128) - 1)
     RED = [
@@ -172,9 +186,7 @@ def main():
     sq += RED
     sq.append("            }")
 
-    consts_fns = "\n".join(
-        [const_fn("mulC2", C2), const_fn("mulC4", C4)] + [const_fn(f"mulP{i}", PD[i]) for i in range(4)]
-    )
+    consts_fns = ""
     helpers = "\n".join(
         [
             "\n".join(gm),
