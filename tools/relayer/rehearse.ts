@@ -1,14 +1,14 @@
 // Live rehearsal of a whole order on Base Sepolia without holding NOID.
 //
-// Mining pools pay the same miners again and again. This tool opens two orders that name such a
-// payment (pool as the sender, miner as the recipient), reserves both, waits for the pool's next
-// real mainnet payment, and takes the first order through claim and settle. On the way it sends
+// Some addresses, mining pools above all, pay the same recipients again and again. This tool opens
+// two orders that name such a pair, reserves both, waits for the sender's next real mainnet
+// payment, and takes the first order through claim and settle. On the way it sends
 // claims the contract must refuse: too early, an older payment, an edited receipt, and the same
 // receipt for the second order.
 //
 // What this shows: the live contracts settle on a real payment made after the reservation.
-// What it does not show: a trade. One test key is both buyer and seller, and neither the pool nor
-// the miner took part. Every result it writes says so.
+// What it does not show: a trade. One test key is both buyer and seller, and neither the sender
+// nor the recipient took part. Every result it writes says so.
 //
 //   node rehearse.ts [--rpc URL] [--min-chance 0.6]
 //
@@ -275,7 +275,7 @@ async function main() {
   st.settled = true; save();
 
   writeFileSync(join(ROOT, "contracts/deployments/rehearsal.json"), JSON.stringify({
-    note: "Rehearsal, not a trade: one test key was buyer and seller, and the NOID payment was a mining pool's ordinary payout to its miner, neither of whom took part.",
+    note: "Rehearsal, not a trade: one test key was buyer and seller, and the NOID payment was a routine payout between two other addresses, neither of whom took part.",
     orderBook: dep.orderBook, orders: st.ids, noidTxid: st.txid, noidHeight: st.height, parano1dTipAtReservation: st.reservedAt,
     usdcPaidOut: Number(after - before) / 1e6, transactions: st.txs, refusals: st.refusals,
   }, null, 2) + "\n");

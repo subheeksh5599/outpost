@@ -1,0 +1,36 @@
+{
+  "note": "Rehearsal, not a trade: one test key was buyer and seller, and the NOID payment was a routine payout between two other addresses, neither of whom took part.",
+  "orderBook": "0xf12c9729bd7DaE25040E5C036F4885a992254482",
+  "orders": [
+    "0",
+    "1"
+  ],
+  "noidTxid": "54e52f4fe611a068922f50f1b838d669f50e4562a219753107ffc01b8265bbae",
+  "noidHeight": 449802,
+  "parano1dTipAtReservation": 449770,
+  "usdcPaidOut": 2,
+  "transactions": {
+    "approve": "0x0f51cdfdc857f788677f805f86852ddfbfe1840131349e820f05c526a5d357c0",
+    "open A": "0x5e922169a14c50a352ba712228ebd0cbc651562da970905e12e625aa125cfb79",
+    "open B": "0xe19c1a16e798513cf67eb2dfacdc3cb3a49283eb562780b2ca85570f2e92c632",
+    "reserve A": "0x4e3c8f0f65bf443ce80d04405f605003228445c4d7b30f70faddb80b8ad1492f",
+    "reserve B": "0x147f3e0b6dc3184af030f0c4c81273bfefc89e690f709fa25d7b630658ef2bdc",
+    "store page hash": "0x15bcc0aa023a706cf79bdc9beeca5088f9d189b8306f44ad16e0da944e04248a",
+    "claim A": "0x21577b4c27aa3f2b216b2a4e06469852a1af738379333b31f0356e28e6c66425",
+    "settle A": "0xeca93e3d483619b7124bb1a7a43cef277dc9603f4bc5a87dd1b23c5164f3a4ac"
+  },
+  "refusals": {
+    "claimed before 18 blocks": {
+      "error": "NotDeepEnough",
+      "tx": "0x3b2ef22f4753101574d9da8d785bf5099d5f727cefd6bb7cfa54ddfe3fbe37ce"
+    },
+    "receipt with an edited amount": {
+      "error": "BadBalance",
+      "tx": "0xf28751f2b3a7d0b20c2adfb17fd4f3ce3d1ec25bd02b65bb383780813c8f0b17"
+    },
+    "same receipt for a second order": {
+      "error": "ReceiptAlreadyUsed",
+      "tx": "0xb5771d4e40f523886ac896fe4d424ef1bfd5bacd6f14221fba704b2dbaa9d5ee"
+    }
+  }
+}

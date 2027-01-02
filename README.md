@@ -15,7 +15,7 @@
 
 </div>
 
-**Status, 2 January 2027: deployed on Base Sepolia.** The three contracts are live with verified source, and the live verifier has accepted a real mainnet NOID payment (see [Live status](#live-status)). A full order has been opened, reserved, claimed and settled through the web app on a fork of Base Sepolia, with live Parano1d blocks and a real payment another user had just made. It has not happened on the live network yet.
+**Status, 2 January 2027: deployed on Base Sepolia.** The three contracts are live with verified source, and the live verifier has accepted a real mainnet NOID payment (see [Live status](#live-status)). A full order has been opened, reserved, claimed and settled through the web app on a fork of Base Sepolia, with live Parano1d blocks and a real payment another user had just made. On 2 January the live contracts settled an order against a real mainnet payment made after the reservation. That was a rehearsal, not a trade: one test key was both buyer and seller, and the payment was a routine payout between two other addresses. A trade between two people has not happened yet.
 
 Outpost lets a contract on Base decide by itself whether a NOID payment happened. Parano1d gives every payment to another address a receipt that stays checkable after nodes delete the block body. The last step of that check, whether the receipt matches the canonical header, needs a Parano1d node today. Outpost moves that step onto Base: a contract keeps its own copy of Parano1d's headers, checks their proof of work, and checks receipts against them.
 
@@ -33,11 +33,13 @@ NOID payment  +  its receipt  +  Parano1d headers 18 blocks deep  =  USDC releas
 | Poseidon2b in Solidity | Matches the reference Rust output on every vector; 396,855 gas per permutation | `contracts/test/Poseidon2b.t.sol` |
 | Header store | Live. Checks parent link, height, ASERT target, median time, proof of work, `log_slots` and most-work fork choice on real mainnet headers | [0x95069517…](https://sepolia.basescan.org/address/0x95069517eA0FFdB4FD419e64D77156293EbB3907), `HeaderStore.t.sol` (20 tests on 58 real headers) |
 | Receipt verifier | Live. Accepted real mainnet payment `2bda2c45…` (height 449,738) against the live header store | [0x0C2ab234…](https://sepolia.basescan.org/address/0x0C2ab234561907d69F5a88910Bb548765D144dDA), page cache tx [0x48df4d8a…](https://sepolia.basescan.org/tx/0x48df4d8a608d9e1b9f64705f067497a7b1aa8a9f7b57a74e5928d0cb19f3ec92), 11 real receipts in `ReceiptVerifier.t.sol` |
-| Order book | Live, no orders on this deployment yet | [0xf12c9729…](https://sepolia.basescan.org/address/0xf12c9729bd7DaE25040E5C036F4885a992254482), `OrderBook.t.sol` and `OrderBookRealReceipt.t.sol` (52 tests) |
+| Order book | Live. One rehearsal order settled | [0xf12c9729…](https://sepolia.basescan.org/address/0xf12c9729bd7DaE25040E5C036F4885a992254482), `OrderBook.t.sol` and `OrderBookRealReceipt.t.sol` (52 tests) |
 | Header relayer | Working, run per session. 50 real headers posted past the checkpoint at 449,707 when this deployment opened | `tools/relayer`, e.g. [0xe5702907…](https://sepolia.basescan.org/tx/0xe5702907aaf90efea7651edd88b3fbf81e5fd8b68ea32aeb26dcd610131a08ea) |
 | Web app | [Live](https://outpost-noid.vercel.app): landing page plus `/app` (trade, order actions, payment check, block sync) | `web/` |
 | Source verification | Exact match on Sourcify for all three contracts | [Sourcify](https://sourcify.dev/) |
-| Settlement with a fresh NOID payment | Run end to end through the web app on a fork of Base Sepolia, with live headers and a real payment. Not yet run live | Needs one new NOID payment after a reservation |
+| Settlement with a fresh NOID payment | Rehearsed live on 2 January with someone else's payment (block 449,802, reserved at 449,770). The contract paid out 2 test USDC: the 1 USDC order and the 1 USDC deposit | [reserve](https://sepolia.basescan.org/tx/0x4e3c8f0f65bf443ce80d04405f605003228445c4d7b30f70faddb80b8ad1492f), [claim](https://sepolia.basescan.org/tx/0x21577b4c27aa3f2b216b2a4e06469852a1af738379333b31f0356e28e6c66425), [settle](https://sepolia.basescan.org/tx/0xeca93e3d483619b7124bb1a7a43cef277dc9603f4bc5a87dd1b23c5164f3a4ac), [rehearsal.json](contracts/deployments/rehearsal.json) |
+| Claims refused live | Claimed before 18 blocks (`NotDeepEnough`), edited amount (`BadBalance`), same receipt for a second order (`ReceiptAlreadyUsed`) | [early](https://sepolia.basescan.org/tx/0x3b2ef22f4753101574d9da8d785bf5099d5f727cefd6bb7cfa54ddfe3fbe37ce), [edited](https://sepolia.basescan.org/tx/0xf28751f2b3a7d0b20c2adfb17fd4f3ce3d1ec25bd02b65bb383780813c8f0b17), [reused](https://sepolia.basescan.org/tx/0xb5771d4e40f523886ac896fe4d424ef1bfd5bacd6f14221fba704b2dbaa9d5ee) |
+| Trade between a real buyer and seller | Not yet | Needs a seller with NOID |
 
 ### What changed from the design while building
 
