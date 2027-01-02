@@ -160,6 +160,16 @@ export const fetchOverview = () => getJson<{ tip_height: number; tip_ts: number;
 export const fetchBlocks = (limit = 20) =>
   getJson<{ height: number; hash?: string; ts: number; canonical: boolean; reward_micronoid?: string }[]>(`/blocks?limit=${limit}`);
 
+/** Has this address ever appeared on Parano1d? null when the explorer gave no clear answer. */
+export async function addressSeen(address: string): Promise<boolean | null> {
+  try {
+    const r = await fetch(`${NOID_API}/wallets/${address}`, { cache: "no-store" });
+    return r.ok ? true : r.status === 404 ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Cleans pasted receipt text into 0x-prefixed hex, or null. */
 export function normalizeReceiptHex(v: string): `0x${string}` | null {
   const h = v.replace(/\s+/g, "").replace(/^0x/i, "");

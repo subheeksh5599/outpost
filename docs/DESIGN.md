@@ -128,7 +128,7 @@ A payment counts for a reservation only if its block is higher than the store's 
 | 2 | A minority miner extends a fake branch while nobody posts real headers | the challenge window; anyone can post the heavier real branch | one honest relayer must be online during the window |
 | 3 | An edited receipt (amount, recipient, path) | page hashing and the Merkle path | none |
 | 4 | One receipt used for two orders | the used-ID set | none |
-| 5 | Someone else's payment to the buyer's address | the sender check, the freshness check and a fresh address per order | a buyer who reuses an address that the named seller also pays |
+| 5 | Someone else's payment to the buyer's address | the sender check, the freshness check and a fresh address per order | the seller only names a NOID address and never proves they own it, so a buyer who reuses an address that anyone else pays can lose the order to a stranger; the app warns about used addresses |
 | 6 | The buyer front-runs the seller with a self-payment | payouts go only to the reserving seller, and the sender check fails | none |
 | 7 | Reserving orders without paying | the deposit goes to the buyer | the deposit size sets the cost |
 | 8 | Header spam or fork spam | each header needs valid proof of work at the ASERT target, and the poster pays gas | none |

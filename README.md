@@ -159,7 +159,7 @@ The relayer and the web app hold no authority. Base checks every header and ever
 |---|---|---|
 | Edit the amount or recipient in a real receipt | The pages no longer hash to the leaf on the Merkle path | `test_revert_editedRealReceipt`, `test_revert_recipientChanged` |
 | Replay one receipt for a second order | The logical transaction ID is already marked used | `test_revert_receiptUsedTwiceIsolated` |
-| Claim with someone else's payment to the buyer's address | The sender must be the seller's named address, and the block must be newer than the reservation | `test_revert_wrongSender`, `test_revert_stalePaymentAtOrBelowReservedTip` |
+| Claim with someone else's payment to the buyer's address | Partly answered. The payment must come from the address the seller named and be newer than the reservation, but nothing proves the seller owns that address. A buyer who uses a new address is safe, and the app warns when the address has been used (see [Limitations](#limitations)) | `test_revert_wrongSender`, `test_revert_stalePaymentAtOrBelowReservedTip` |
 | The buyer pays their own address to cancel a seller's claim | Payouts go only to the reserving seller, and the buyer's payment fails the sender check | `test_revert_nonReservingSellerClaims`, `test_revert_wrongSender` |
 | Claim from a block that is not final yet | Depth is checked at claim and again at settlement | `test_revert_notDeepEnough` |
 | Mine a private branch while nobody relays | Anyone can post the heavier real branch during the challenge window | `test_challengeAfterReorgReopensAndPaysBuyer`, `test_realReceiptChallengedAfterReorg` |
@@ -193,6 +193,7 @@ Parano1d's native-asset vaults research prices Base mainnet execution at about $
 ## Limitations
 
 - **Security rests on Parano1d's proof of work.** Whoever controls most of Parano1d's hash power for 18 blocks, about nine minutes, can fake a final payment on a private branch. Parano1d nodes refuse reorganisations deeper than 18 blocks, so that branch never pays its miner: the attacker gives up about 270 NOID of block rewards, roughly $40 on 30 December. Larger orders need a deeper depth, and the app will suggest one from the order's value.
+- **A seller does not prove they own the NOID address they name.** If the buyer's address already receives payments, a stranger can name that payer, wait for the next payment and claim the order with it. The buyer must use a new address for each order. The app looks the address up and warns, but the contract cannot enforce it.
 - **One honest relayer must be online.** The challenge window only helps if someone posts the real headers during it. Anyone can, and the authors will run one.
 - **Checking every header on Base mainnet is expensive**, about $280 a day. The design starts on Base Sepolia.
 - **A Parano1d consensus change needs a new deployment.** A proof-of-work or header-format upgrade would stop new headers from validating. One such upgrade exists in the code without a mainnet height (`MAINNET_PROOF_HASH_ACTIVATION_HEIGHT` is `None`).

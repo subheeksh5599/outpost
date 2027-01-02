@@ -4,7 +4,7 @@ import { orderBookAbi } from "./abi";
 import { approveUsdcIfNeeded, connectWallet, readUsdcAllowance, runTx, useWallet } from "./chain";
 import { DEPLOYED, MIN_DEPTH, ORDER_BOOK, RESERVATION_SECONDS, USDC_FAUCET } from "./config";
 import { bumpOrders, useBalances, useNoidReward, useNoidTip, useNow } from "./hooks";
-import { fmt6, parseNoidOwner, parseUnits6, short } from "./noid";
+import { addressSeen, fmt6, parseNoidOwner, parseUnits6, short } from "./noid";
 import { navigate } from "./router";
 import { ActionButton, Field, Line, Notice, fmtDate, inputCls } from "./ui";
 
@@ -65,6 +65,20 @@ export function Ticket() {
       alive = false;
     };
   }, [w.address, phase, usdc]);
+
+  // A seller only names the NOID address they will pay from. If this address already receives
+  // payments, a stranger could name that payer and claim the order with a payment they never made.
+  const ownAddress = owner && "address" in owner ? owner.address : null;
+  const [seen, setSeen] = useState<{ address: string; used: boolean | null } | null>(null);
+  useEffect(() => {
+    setSeen(null);
+    if (!ownAddress) return;
+    let alive = true;
+    addressSeen(ownAddress).then((used) => alive && setSeen({ address: ownAddress, used }));
+    return () => {
+      alive = false;
+    };
+  }, [ownAddress]);
 
   const errors = {
     usdc: usdc && !usdcUnits ? "Enter an amount, up to 6 decimals." : usdcUnits && bal && usdcUnits > bal.usdc ? `Your wallet holds ${fmt6(bal.usdc)} USDC.` : null,
@@ -137,6 +151,15 @@ export function Ticket() {
         <Field label="Your NOID address" error={errors.recipient} hint={owner && "hex" in owner && !/^o1/i.test(recipient.trim()) ? short(owner.address, 14, 8) : undefined}>
           <input className={`${inputCls} data`} placeholder="o1..." spellCheck={false} value={recipient} onChange={(e) => setRecipient(e.target.value)} data-testid="recipient" />
         </Field>
+        {seen && seen.address === ownAddress && seen.used !== false && (
+          <div data-testid="address-warning">
+            <Notice tone="warn">
+              {seen.used
+                ? "This address has been used before. If someone else pays it while your order is open, a stranger could claim that payment as theirs and take your USDC. Use a new, empty address."
+                : "We could not check whether this address is new. Only use one that has never received NOID."}
+            </Notice>
+          </div>
+        )}
         <div>
           <span className="text-[14px]">Open for</span>
           <div className="seg seg-fill mt-2">
