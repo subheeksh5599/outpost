@@ -1,10 +1,10 @@
 {
   "chainId": 84532,
-  "checkpointHeight": 446887,
-  "checkpointId": "0xe7a2c14f5622930219d8facfd7d2a15eef1d09b616fec31742de5e037dfd5791",
-  "deployBlock": 79351816,
-  "headerStore": "0xC8a44a172162857b5302b2422B80C8f5704fadAC",
-  "orderBook": "0x2FdBac5b7E51A2475D1531cd58cA3452c025343C",
-  "receiptVerifier": "0x7E7BCC52B94A39921A87ebd44c5b045Ee5cE497c",
+  "checkpointHeight": 449707,
+  "checkpointId": "0xecf6404712b2458a6a37795806f4584e107b0433dd4abe087b3b22cdd8a586d9",
+  "deployBlock": 79780700,
+  "headerStore": "0x95069517eA0FFdB4FD419e64D77156293EbB3907",
+  "orderBook": "0xf12c9729bd7DaE25040E5C036F4885a992254482",
+  "receiptVerifier": "0x0C2ab234561907d69F5a88910Bb548765D144dDA",
   "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
 }

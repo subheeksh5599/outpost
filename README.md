@@ -15,7 +15,7 @@
 
 </div>
 
-**Status, 1 January 2027: deployed on Base Sepolia.** The three contracts are live with verified source, and the live verifier has accepted a real mainnet NOID payment (see [Live status](#live-status)). A full order has been opened, reserved, claimed and settled through the web app on a fork of Base Sepolia, with live Parano1d blocks and a real payment another user had just made. It has not happened on the live network yet.
+**Status, 2 January 2027: deployed on Base Sepolia.** The three contracts are live with verified source, and the live verifier has accepted a real mainnet NOID payment (see [Live status](#live-status)). A full order has been opened, reserved, claimed and settled through the web app on a fork of Base Sepolia, with live Parano1d blocks and a real payment another user had just made. It has not happened on the live network yet.
 
 Outpost lets a contract on Base decide by itself whether a NOID payment happened. Parano1d gives every payment to another address a receipt that stays checkable after nodes delete the block body. The last step of that check, whether the receipt matches the canonical header, needs a Parano1d node today. Outpost moves that step onto Base: a contract keeps its own copy of Parano1d's headers, checks their proof of work, and checks receipts against them.
 
@@ -31,10 +31,10 @@ NOID payment  +  its receipt  +  Parano1d headers 18 blocks deep  =  USDC releas
 |---|---|---|
 | Design | Written | [docs/DESIGN.md](docs/DESIGN.md) |
 | Poseidon2b in Solidity | Matches the reference Rust output on every vector; 396,855 gas per permutation | `contracts/test/Poseidon2b.t.sol` |
-| Header store | Live. Checks parent link, height, ASERT target, median time, proof of work, `log_slots` and most-work fork choice on real mainnet headers | [0xC8a44a17…](https://sepolia.basescan.org/address/0xC8a44a172162857b5302b2422B80C8f5704fadAC), `HeaderStore.t.sol` (20 tests on 58 real headers) |
-| Receipt verifier | Live. Accepted real mainnet payment `1dfaed2b…` (height 446,904) against the live header store | [0x7E7BCC52…](https://sepolia.basescan.org/address/0x7E7BCC52B94A39921A87ebd44c5b045Ee5cE497c), page cache tx [0xa0ce06f2…](https://sepolia.basescan.org/tx/0xa0ce06f2a8d5c72a50d8b99b1a34573be0db5db785092c2c8092f3cc9ed8f248), 11 real receipts in `ReceiptVerifier.t.sol` |
-| Order book | Live, no orders on this deployment yet | [0x2FdBac5b…](https://sepolia.basescan.org/address/0x2FdBac5b7E51A2475D1531cd58cA3452c025343C), `OrderBook.t.sol` and `OrderBookRealReceipt.t.sol` (52 tests) |
-| Header relayer | Working, run per session. 46 real headers posted past the checkpoint at 446,887 | `tools/relayer`, e.g. [0x69e00421…](https://sepolia.basescan.org/tx/0x69e0042185242637967cb490c74996d05171660d5c53b0afff5a785f2b112f3e) |
+| Header store | Live. Checks parent link, height, ASERT target, median time, proof of work, `log_slots` and most-work fork choice on real mainnet headers | [0x95069517…](https://sepolia.basescan.org/address/0x95069517eA0FFdB4FD419e64D77156293EbB3907), `HeaderStore.t.sol` (20 tests on 58 real headers) |
+| Receipt verifier | Live. Accepted real mainnet payment `2bda2c45…` (height 449,738) against the live header store | [0x0C2ab234…](https://sepolia.basescan.org/address/0x0C2ab234561907d69F5a88910Bb548765D144dDA), page cache tx [0x48df4d8a…](https://sepolia.basescan.org/tx/0x48df4d8a608d9e1b9f64705f067497a7b1aa8a9f7b57a74e5928d0cb19f3ec92), 11 real receipts in `ReceiptVerifier.t.sol` |
+| Order book | Live, no orders on this deployment yet | [0xf12c9729…](https://sepolia.basescan.org/address/0xf12c9729bd7DaE25040E5C036F4885a992254482), `OrderBook.t.sol` and `OrderBookRealReceipt.t.sol` (52 tests) |
+| Header relayer | Working, run per session. 50 real headers posted past the checkpoint at 449,707 when this deployment opened | `tools/relayer`, e.g. [0xe5702907…](https://sepolia.basescan.org/tx/0xe5702907aaf90efea7651edd88b3fbf81e5fd8b68ea32aeb26dcd610131a08ea) |
 | Web app | [Live](https://outpost-noid.vercel.app): landing page plus `/app` (trade, order actions, payment check, block sync) | `web/` |
 | Source verification | Exact match on Sourcify for all three contracts | [Sourcify](https://sourcify.dev/) |
 | Settlement with a fresh NOID payment | Run end to end through the web app on a fork of Base Sepolia, with live headers and a real payment. Not yet run live | Needs one new NOID payment after a reservation |
@@ -43,7 +43,7 @@ NOID payment  +  its receipt  +  Parano1d headers 18 blocks deep  =  USDC releas
 
 - **Claiming takes two transactions.** Checking a whole receipt costs more than Base's 16,777,216 gas cap per transaction. `cachePages` first stores each page's Poseidon2b hash (anyone can call it, and a wrong value cannot be stored), then `claim` fits under the cap. The app sends both.
 - **Headers come from Parano1d's own peer-to-peer network.** No public node serves raw headers, and the explorer leaves out the nonce and `tx_root`. The relayer syncs headers over P2P, checks each one with the reference code, and posts two per transaction (about 7.25M gas each).
-- **One deploy-time assumption.** The header store starts from a checkpoint: 36 real headers ending at 446,631. Only the checkpoint is hashed on chain; anyone can check the other links for free with `checkContextLink`.
+- **One deploy-time assumption.** The header store starts from a checkpoint: 36 real headers ending at 449,707. Only the checkpoint is hashed on chain; anyone can check the other links for free with `checkContextLink`.
 - **The relayer runs in sessions.** Keeping the store at the tip all day costs about 0.1 test ETH. A fresh deployment from a recent checkpoint costs about 0.0001, so `tools/session.sh deploy` starts a session and `tools/session.sh watch` keeps it current.
 - **No reservations while the store is behind.** A payment counts only if its block is above the store's tip at reservation. If the store lags, a payment made earlier would pass that test, and a seller could pay without being able to claim in time. `reserve` now refuses when the newest stored block is more than 10 minutes old. The first deployment lacked this rule and has been replaced.
 
